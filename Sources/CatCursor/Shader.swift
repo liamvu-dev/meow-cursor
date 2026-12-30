@@ -109,6 +109,15 @@ float dSkull(float3 q) {
     d = smin(d, length(m - float3(0.130, 0.018, -0.062)) - 0.040, 0.055);
     return d;
 }
+// Lower bounds from the bounding spheres Rig computes (tail centre
+// u[U_TAIL+3] radius U_BODY2.w; ear centroid radius in first ear point's
+// w): lb <= true SDF, so callers can skip the expensive part whenever
+// even lb cannot change their result.
+float tailLB(float3 p, U u) { return length(p - u[U_TAIL + 3].xyz) - u[U_BODY2].w; }
+float earLB(float3 p, U u, int i) {
+    int o = U_EAR + i * 3;
+    return length(p - (u[o].xyz + u[o + 1].xyz + u[o + 2].xyz) / 3.0) - u[o].w;
+}
 constant float EARCUP = 0.040;
 float dEar(float3 p, U u, int i) {
     // Fork form: two crossed triangles sharing the tip, smooth-unioned.
@@ -153,8 +162,7 @@ float mapD(float3 p, U u, uint mask) {
         // Tail bounding sphere (centre u[U_TAIL+3], radius U_BODY2.w from
         // Rig): lb <= dTail and smin is monotone, so when even lb cannot
         // beat body the 7 capsule distances cannot change the result.
-        float lb = length(p - u[U_TAIL + 3].xyz) - u[U_BODY2].w;
-        if (smin(torso, lb, 0.035) < body) body = min(body, smin(torso, dTail(p, u, t), 0.035));
+        if (smin(torso, tailLB(p, u), 0.035) < body) body = min(body, smin(torso, dTail(p, u, t), 0.035));
     }
     if (mask & M_COLLAR) body = min(body, min(dBand(p, u, dUnder(torso, under)), dBell(p, u)));
     if (!(mask & M_HEAD)) return body;
@@ -165,8 +173,7 @@ float mapD(float3 p, U u, uint mask) {
         // Bounding sphere (radius in the first ear point's w, from Rig):
         // lb <= dEar, and past these thresholds the ear cannot change the
         // smin result below, so skip the two triangle distances.
-        int o = U_EAR + int(i) * 3;
-        float lb = length(p - (u[o].xyz + u[o + 1].xyz + u[o + 2].xyz) / 3.0) - u[o].w;
+        float lb = earLB(p, u, int(i));
         if (lb < head + 0.03 && (head < body + 0.02 || lb < body + 0.02)) ear = min(ear, dEar(p, u, i));
     }
     return smin(body, smin(head, ear, 0.03), 0.012);
@@ -328,7 +335,11 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
     }
 
     float bl = 1e9, bu = 0; int bi = 0;
-    for (int i = 0; i < 4; i++) if (mask & (M_LEG << i)) { if (legLB(p, u, i) >= bl) continue; float t, d = dLeg(p, u, i, t); if (d < bl) { bl = d; bu = t; bi = i; } }
+    // A leg only matters through bl and the bl < dT + 0.02 branch below
+    // (later uses are min(dT, bl)): legLB >= min(bl, dT + 0.02) means it
+    // can neither lower bl usefully nor flip that branch, so skip it.
+    // (Previously the first masked leg was always computed, bl = 1e9.)
+    for (int i = 0; i < 4; i++) if (mask & (M_LEG << i)) { if (legLB(p, u, i) >= min(bl, dT + 0.02)) continue; float t, d = dLeg(p, u, i, t); if (d < bl) { bl = d; bu = t; bi = i; } }
     if (bl < dT + 0.02) {
         int o = U_LEG + bi * 3; bool lower = bu > 0.5;
         float3 s = u[o + (lower ? 1 : 0)].xyz, k = u[o + (lower ? 2 : 1)].xyz, d = normalize(k - s), q = p - s;
@@ -341,13 +352,26 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
         float3 lc = coat(tx, 2 + bi, float2(bu, atan2(q.x, q.y * side) * 180.0 / M_PI_F), lod);
         c = mix(c, lc, smoothstep(-0.006, 0.006, dT - bl));
     }
-    float tu = 0, tl = mask & M_TAIL ? dTail(p, u, tu) : 1e9;
+    // Tail colour needs tl < min(dT, bl) + 0.02 and body below takes
+    // min(min(dT, bl), tl): if tailLB already clears that threshold the
+    // true tl does too, so leaving tl = 1e9 changes nothing.
+    float tu = 0, tl = 1e9;
+    if ((mask & M_TAIL) && tailLB(p, u) < min(dT, bl) + 0.02) tl = dTail(p, u, tu);
     if (tl < min(dT, bl) + 0.02) c = mix(c, coat(tx, 6, float2(tu, 0), lod), smoothstep(-0.006, 0.006, min(dT, bl) - tl));
 
     if (!(mask & M_HEAD)) return mask & M_COLLAR ? collar(c, p, u, px, dT, mask) : c;
     float3 q = toHead(p, u);
-    float dh = dSkull(q) * u[U_BODY].x, de0 = mask & M_EAR ? dEar(p, u, 0) : FAR, de1 = mask & (M_EAR << 1) ? dEar(p, u, 1) : FAR, de = min(de0, de1);
+    float dh = dSkull(q) * u[U_BODY].x;
     float body = min(min(dT, bl), tl);
+    // An ear only matters via de = min(de0, de1) against body + 0.01,
+    // dh + 0.01 and 0.004 (face), plus picking the nearer ear inside
+    // the de < dh + 0.01 branch. If earLB clears all three thresholds
+    // the true distance does too and FAR behaves identically in every
+    // comparison, so skip the two triangle distances.
+    float de0 = FAR, de1 = FAR;
+    if (mask & M_EAR) { float lb = earLB(p, u, 0); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de0 = dEar(p, u, 0); }
+    if (mask & (M_EAR << 1)) { float lb = earLB(p, u, 1); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de1 = dEar(p, u, 1); }
+    float de = min(de0, de1);
     if (min(dh, de) < body + 0.01) {
         float3 dir = normalize(q);
         float3 hc = coat(tx, 1, float2(atan2(dir.y, dir.x), asin(clamp(dir.z, -1.0, 1.0))) * 180.0 / M_PI_F, lod);
