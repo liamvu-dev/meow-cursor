@@ -35,10 +35,11 @@ struct CoatSkin {
     }
     private func toHead(_ p: V3) -> V3 { let d = p - at(9); return V3(simd_dot(d, at(10)), simd_dot(d, at(11)), simd_dot(d, at(12))) / big }
     private func skull(_ p: V3) -> Float {
+        // 跟 Shader 的 dSkull 一致（fork form：圓寬頭、滿頰、短嘴）
         let q = toHead(p), m = V3(q.x, abs(q.y), q.z)
-        var d = simd_length(q * V3(1.04, 0.95, 1.06) - V3(0, 0, 0.012)) - 0.188
-        d = Self.smin(d, simd_length(m - V3(0.060, 0.066, -0.055)) - 0.104, 0.07)
-        return Self.smin(d, simd_length(m - V3(0.166, 0.022, -0.070)) - 0.058, 0.055) * big
+        var d = simd_length(q * V3(0.98, 0.86, 1.02) - V3(0, 0, 0.012)) - 0.198
+        d = Self.smin(d, simd_length(m - V3(0.048, 0.090, -0.062)) - 0.112, 0.085)
+        return Self.smin(d, simd_length(m - V3(0.130, 0.018, -0.062)) - 0.040, 0.055) * big
     }
     private static func tri(_ p: V3, _ a: V3, _ b: V3, _ c: V3) -> Float {
         let ba = b - a, pa = p - a, cb = c - b, pb = p - b, ac = a - c, pc = p - c, n = simd_cross(ba, ac)
@@ -47,11 +48,12 @@ struct CoatSkin {
         if side(ba, pa) + side(cb, pb) + side(ac, pc) < 2 { return sqrt(min(edge(ba, pa), edge(cb, pb), edge(ac, pc))) }
         return abs(simd_dot(n, pa)) / simd_length(n)
     }
-    private static let earCup: Float = 0.040
     private func ear(_ p: V3, _ s: Int) -> Float {
+        // 跟 Shader 的 dEar 一致（fork form：兩個交叉三角形共用耳尖）
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3)
-        let M = (A + B) * 0.5 - simd_normalize(simd_cross(B - A, T - A)) * ((s == 0 ? Self.earCup : -Self.earCup) * u[53].y)
-        return min(Self.tri(p, A, M, T), Self.tri(p, M, B, T)) - 0.028
+        let M = (A + B) * 0.5, axis = B - A
+        let perp = simd_normalize(V3(-axis.y, axis.x, 0)) * simd_length(axis) * 0.38
+        return Self.smin(Self.tri(p, A, B, T), Self.tri(p, M + perp, M - perp, T), 0.035) - 0.033
     }
     private func distance(_ p: V3) -> Float {
         let far = simd_length(p - V3(0.03, 0, 0.38)) - u[52].z; if far > 0.25 { return far }
@@ -76,15 +78,14 @@ struct CoatSkin {
 
     // MARK: 花紋座標
 
-    /// 耳朵的座標：u 是 0 根 1 尖、w 是 -1 內緣 1 外緣，inner 是粉紅色的內側
-    private func earSpot(_ p: V3, _ s: Int) -> (u: Float, w: Float, high: Float, wide: Float, inner: Bool) {
+    /// 耳朵的座標：u 是 0 根 1 尖、w 是 -1 內緣 1 外緣（跟 Shader material 的 eu/w 一致；fork form 沒有粉紅內耳，整隻耳都能畫）
+    private func earSpot(_ p: V3, _ s: Int) -> (u: Float, w: Float, high: Float, wide: Float) {
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3), mid = (A + B) * 0.5
         let ab = simd_normalize(B - A), nr = simd_normalize(simd_cross(B - A, T - A)) * (s == 0 ? 1 : -1)
         var up = simd_normalize(simd_cross(nr, ab)); if simd_dot(up, T - mid) < 0 { up = -up }
         let high = simd_dot(T - mid, up), e = clamp01(simd_dot(p - mid, up) / high), wide = simd_length(B - A) * 0.5 * (1 - e) + 0.016
         let w = (simd_dot(p - mid, ab) - simd_dot(T - mid, ab) * e) / wide
-        let depth = simd_dot(p - mid, nr) + Self.earCup * u[53].y * (1 - e) * (1 - min(abs(w), 1))
-        return (e, w, high, wide, depth > 0.004 && abs(w) < 0.82 && e < 0.88)
+        return (e, w, high, wide)
     }
     /// 繞著一節骨頭的角度，跟離骨頭多遠
     private static func around(_ r: V3, _ axis: V3) -> (angle: Float, far: Float) {
@@ -99,8 +100,7 @@ struct CoatSkin {
         let a = bone(p, 6), b = bone(p, 7), c = neck(p), t = tail(p), legs = (0..<4).map { (hi: bone(p, 14 + $0 * 3), lo: bone(p, 15 + $0 * 3), toe: toe(p, $0)) }
         // 部位相接的地方表面會鼓起來，離哪個部位都有一點距離；最近的那個算 0，很細的筆才畫得到
         let swell = max(0, min(min(a.d, b.d, c.d), min(dh, near, t.d), legs.map { min($0.hi.d, $0.lo.d, $0.toe) }.min()!))
-        let onEar = near < dh, spot = earSpot(p, s)
-        if onEar, near < 0.01, spot.inner { return [] }   // 耳朵內側是另外的顏色，花紋畫不上去
+        let spot = earSpot(p, s)
 
         /// 離這個部位 d 時，圓點碰到它的半徑；碰不到是 nil
         func reach(_ d: Float) -> Float? { let h = max(d - swell, 0); return h < r * 0.85 ? sqrt(r * r - h * h) : nil }
