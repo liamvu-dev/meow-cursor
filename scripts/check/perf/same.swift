@@ -28,9 +28,9 @@ struct Same {
                 var out = 0, tight = CGFloat.infinity, whole = 0
                 for k in 0..<240 {
                     let e = [Effect(kind: kind, t: Float(k) * 0.037)]
-                    guard let box = Effects.box(e, head: head, scale: scale) else { whole += 1; continue }
+                    guard let box = Effects.box(e, head: head, scale: scale, top: scale * 0.56) else { whole += 1; continue }
                     let c = DesktopWindow.canvas(side, side, nil)!
-                    c.translateBy(x: CGFloat(side) / 2, y: CGFloat(side) / 2); Effects.draw(e, in: c, head: head, scale: scale)
+                    c.translateBy(x: CGFloat(side) / 2, y: CGFloat(side) / 2); Effects.draw(e, in: c, head: head, scale: scale, top: scale * 0.56)
                     let r = box.offsetBy(dx: CGFloat(side) / 2, dy: CGFloat(side) / 2), p = c.data!.assumingMemoryBound(to: UInt8.self)
                     for y in 0..<side { for x in 0..<side where p[y * c.bytesPerRow + x * 4 + 3] != 0 {
                         let q = CGPoint(x: CGFloat(x), y: CGFloat(side - 1 - y))
@@ -85,7 +85,7 @@ struct Same {
         }
         ok(naps > 600 && worst < 0.01, "大腦說睡熟的 \(naps) 格，姿勢跟只有呼吸的睡姿差 \(worst) 像素")
         ok(zzz < 0.001, "睡熟時的特效只有 Zzz，時間差 \(zzz) 秒")
-        func puff(_ t: Float) -> [UInt8] { let c = DesktopWindow.canvas(600, 600, nil)!; c.scaleBy(x: 2, y: 2); c.translateBy(x: 60, y: 60); Effects.draw([Effect(kind: .zzz, t: t)], in: c, head: .zero, scale: 110); return Same.bytes(c.makeImage()!) }
+        func puff(_ t: Float) -> [UInt8] { let c = DesktopWindow.canvas(600, 600, nil)!; c.scaleBy(x: 2, y: 2); c.translateBy(x: 60, y: 60); Effects.draw([Effect(kind: .zzz, t: t)], in: c, head: .zero, scale: 110, top: 0); return Same.bytes(c.makeImage()!) }
         let same = (0..<12).map { Same.worst(puff(2.75 + Float($0) * 0.07), puff(2.75 + Float($0) * 0.07 + 0.9 * 7)) }.max()!
         ok(same <= 2, "Zzz 每 0.9 秒一輪都一樣：最大差 \(same)／255")
     }
@@ -98,15 +98,16 @@ struct Same {
             return Rig(pose: Anim.sleep(c), yaw: 0.4, coat: coat, pixels: V2(550, 550), unitsPerPixel: 1 / 220, ink: 0.95 / 110, border: 1.9 / 110, time: 0)
         }
         func page(_ rect: CGRect, _ f: (CGContext) -> Void) -> CGImage { let c = DesktopWindow.canvas(Int(rect.width * b), Int(rect.height * b), nil)!; c.scaleBy(x: b, y: b); c.translateBy(x: -rect.minX, y: -rect.minY); f(c); return c.makeImage()! }
-        let box = Effects.box([Effect(kind: .zzz, t: 0)], head: head, scale: scale)!, all = CGRect(x: 0, y: 0, width: side, height: side)
+        let top = CGFloat(rig(0).earTop) * scale
+        let box = Effects.box([Effect(kind: .zzz, t: 0)], head: head, scale: scale, top: top)!, all = CGRect(x: 0, y: 0, width: side, height: side)
         let key = DesktopNap.Key(style: coat.style, scale: scale, backing: b, yaw: 0.4, side: 1, effects: true, space: nil)
         var turns = 0
-        while !nap.prepare(key, cat: { r.image(rig($0), coat: coat, size: 550) }, zzz: { t in (page(box) { Effects.draw([Effect(kind: .zzz, t: t)], in: $0, head: head, scale: scale) }, box) }), turns < 200 { turns += 1 }
+        while !nap.prepare(key, cat: { r.image(rig($0), coat: coat, size: 550) }, zzz: { t in (page(box) { Effects.draw([Effect(kind: .zzz, t: t)], in: $0, head: head, scale: scale, top: top) }, box) }), turns < 200 { turns += 1 }
         nap.play(time: 0, puffTime: 0, canvas: canvas, side: CGFloat(side))
         let looped = page(all) { nap.layer.render(in: $0) }
         let live = page(all) { c in
             c.interpolationQuality = .none; c.draw(r.image(rig(Float((-Double.pi / 2 + 2 * .pi) / 1.25)), coat: coat, size: 550)!, in: canvas)
-            Effects.draw([Effect(kind: .zzz, t: 2.7)], in: c, head: head, scale: scale)
+            Effects.draw([Effect(kind: .zzz, t: 2.7)], in: c, head: head, scale: scale, top: top)
         }
         let d = Same.worst(Same.bytes(looped), Same.bytes(live)); ok(d <= 3, "循環的圖層跟即時畫的疊起來：最大差 \(d)／255（準備了 \(nap.drawn) 張）")
         nap.drop(); ok(nap.layer.isHidden && !nap.playing, "醒來時循環的圖層收起來")

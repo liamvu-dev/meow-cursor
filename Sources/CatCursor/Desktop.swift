@@ -272,10 +272,10 @@ final class Desktop: NSObject {
     private func effectImage(_ fx: [Effect], _ rig: Rig) -> (CGImage, CGRect)? {
         let c = CGPoint(x: CGFloat(Rig.canvasCenter.x) * scale, y: CGFloat(Rig.canvasCenter.y) * scale), half = catSide / 2
         let head = CGPoint(x: CGFloat(rig.headScreen.x) * scale, y: CGFloat(rig.headScreen.y) * scale), all = CGRect(x: 0, y: 0, width: catSide, height: catSide)
-        let r = Effects.box(fx, head: head, scale: scale).map { $0.offsetBy(dx: half - c.x, dy: half - c.y).integral.intersection(all) } ?? all
+        let r = Effects.box(fx, head: head, scale: scale, top: CGFloat(rig.earTop) * scale).map { $0.offsetBy(dx: half - c.x, dy: half - c.y).integral.intersection(all) } ?? all
         guard !r.isEmpty, let im = catWindow.bitmap(r.offsetBy(dx: -half, dy: -half), { g in
             g.translateBy(x: -c.x, y: -c.y)   // 原點移到腳底
-            Effects.draw(fx, in: g, head: head, scale: scale)
+            Effects.draw(fx, in: g, head: head, scale: scale, top: CGFloat(rig.earTop) * scale)
         }) else { return nil }
         return (im, r)
     }

@@ -6,29 +6,38 @@ enum Effects {
     static let margin: CGFloat = 0.42
 
     /// ctx 原點在貓腳底中心，y 往上，單位 pt。head 是頭中心的位置（pt）。scale 是貓的大小（1 單位等於幾 pt）。
-    static func draw(_ effects: [Effect], in ctx: CGContext, head: CGPoint, scale: CGFloat) {
+    /// Fork: top is the highest ear tip above the head centre (pt, from
+    /// Rig.earTop). Hearts/Zzz/load dots spawn relative to it: their
+    /// fixed offsets were authored for the original ear (tip 0.28-0.37
+    /// units above the centre) and land inside the fork's taller ear /
+    /// chibi head (0.47-0.56). The old offsets stay as floors, so a
+    /// small-eared cat spawns exactly where it used to.
+    static func draw(_ effects: [Effect], in ctx: CGContext, head: CGPoint, scale: CGFloat, top: CGFloat) {
         for e in effects where e.t >= 0 {
             ctx.saveGState()
             switch e.kind {
-            case .hearts: hearts(ctx, CGFloat(e.t), head, scale)
-            case .zzz: zzz(ctx, CGFloat(e.t), head, scale)
+            case .hearts: hearts(ctx, CGFloat(e.t), head, scale, top)
+            case .zzz: zzz(ctx, CGFloat(e.t), head, scale, top)
             case .meow: meow(ctx, CGFloat(e.t), head, scale)
             case .stars: stars(ctx, CGFloat(e.t), head, scale)
             case .shakeLines: shakeLines(ctx, CGFloat(e.t), scale)
-            case .loadDots: loadDots(ctx, CGFloat(e.t), head, scale)
+            case .loadDots: loadDots(ctx, CGFloat(e.t), head, scale, top)
             }
             ctx.restoreGState()
         }
     }
 
     /// 會畫到的範圍，座標跟 draw 一樣，往外取到整數 pt。圖越小越省；算不準的就回傳 nil，畫整張
-    static func box(_ effects: [Effect], head: CGPoint, scale s: CGFloat) -> CGRect? {
+    static func box(_ effects: [Effect], head: CGPoint, scale s: CGFloat, top: CGFloat) -> CGRect? {
         var all = CGRect.null
         for e in effects where e.t >= 0 {
             let r: CGRect
             switch e.kind {
-            case .zzz: r = CGRect(x: head.x - s * 0.10, y: head.y + s * 0.10, width: s * 0.98, height: s * 1.03)
-            case .loadDots: r = CGRect(x: head.x - max(15, s * 0.32), y: head.y + s * 0.38, width: 2 * max(15, s * 0.32), height: s * 0.32)
+            // Fork: heights grow with the earTop spawn lift in draw()
+            // (zzz spawn max(0.26s, top-0.02s), load max(0.47s, top+0.10s)),
+            // or the Desktop crop would clip the raised stickers.
+            case .zzz: r = CGRect(x: head.x - s * 0.10, y: head.y + s * 0.10, width: s * 0.98, height: s * 1.03 + max(0, top - s * 0.28))
+            case .loadDots: r = CGRect(x: head.x - max(15, s * 0.32), y: head.y + s * 0.38, width: 2 * max(15, s * 0.32), height: s * 0.32 + max(0, top - s * 0.37))
             default: return nil
             }
             all = all.union(r.insetBy(dx: -5, dy: -5))
@@ -52,7 +61,7 @@ enum Effects {
         p.addCurve(to: CGPoint(x: 0, y: -0.48), control1: CGPoint(x: 0.5, y: -0.12), control2: CGPoint(x: 0.16, y: -0.34))
         p.closeSubpath(); return p
     }()
-    private static func hearts(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat) {
+    private static func hearts(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat, _ top: CGFloat) {
         let life: CGFloat = 1.35, every: CGFloat = 0.42
         for i in max(0, Int((t - life) / every))...max(0, Int(t / every)) {
             let a = t - CGFloat(i) * every
@@ -60,7 +69,7 @@ enum Effects {
             let side: CGFloat = i % 2 == 0 ? 1 : -1, k = a / life
             let w = s * (i % 3 == 1 ? 0.17 : 0.22) * pop(a, 0.25)
             let x = head.x + side * s * (0.20 + 0.10 * CGFloat(i % 3)) + sin(a * 5 + CGFloat(i)) * s * 0.04
-            sticker(ctx, heart, at: CGPoint(x: x, y: head.y + s * (0.30 + 0.62 * k)), size: w, rot: sin(a * 4 + CGFloat(i) * 2) * 0.18,
+            sticker(ctx, heart, at: CGPoint(x: x, y: head.y + max(s * 0.30, top + s * 0.02) + s * 0.62 * k), size: w, rot: sin(a * 4 + CGFloat(i) * 2) * 0.18,
                     0xF4708A, alpha: 1 - ease(0.62, 1, k), shine: true)
         }
     }
@@ -71,13 +80,13 @@ enum Effects {
         let q: [(CGFloat, CGFloat)] = [(-0.42, 0.5), (0.44, 0.5), (0.44, 0.27), (-0.08, -0.25), (0.46, -0.25), (0.46, -0.5), (-0.46, -0.5), (-0.46, -0.27), (0.06, 0.25), (-0.42, 0.25)]
         p.addLines(between: q.map { CGPoint(x: $0.0, y: $0.1) }); p.closeSubpath(); return p
     }()
-    private static func zzz(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat) {
+    private static func zzz(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat, _ top: CGFloat) {
         let life: CGFloat = 2.7, every: CGFloat = 0.9
         for i in max(0, Int((t - life) / every))...max(0, Int(t / every)) {
             let a = t - CGFloat(i) * every
             guard a > 0, a < life else { continue }
             let k = a / life
-            let at = CGPoint(x: head.x + s * (0.14 + 0.52 * k) + sin(a * 2.6) * s * 0.035, y: head.y + s * (0.26 + 0.68 * k))
+            let at = CGPoint(x: head.x + s * (0.14 + 0.52 * k) + sin(a * 2.6) * s * 0.035, y: head.y + max(s * 0.26, top - s * 0.02) + s * 0.68 * k)
             sticker(ctx, zed, at: at, size: s * (0.105 + 0.115 * k), rot: -0.10 + sin(a * 2) * 0.12, 0x8FB8EE,
                     alpha: ease(0, 0.10, k) * (1 - ease(0.78, 1, k)))
         }
@@ -163,12 +172,12 @@ enum Effects {
     }
 
     // MARK: 載入中：頭上三個點輪流跳
-    private static func loadDots(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat) {
+    private static func loadDots(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat, _ top: CGFloat) {
         let r = max(2.6, s * 0.056), grow = pop(t, 0.25)
         let dot = CGPath(ellipseIn: CGRect(x: -0.5, y: -0.5, width: 1, height: 1), transform: nil)
         for i in 0..<3 {
             let ph = (t * 1.25 - CGFloat(i) * 0.16).truncatingRemainder(dividingBy: 1), up = ph > 0 && ph < 0.45 ? sin(ph / 0.45 * .pi) : 0
-            sticker(ctx, dot, at: CGPoint(x: head.x + CGFloat(i - 1) * r * 3.5, y: head.y + s * 0.47 + up * s * 0.12), size: r * 2 * grow, rot: 0, up > 0.05 ? 0xF9A94B : 0xFFD9A0, alpha: 1)
+            sticker(ctx, dot, at: CGPoint(x: head.x + CGFloat(i - 1) * r * 3.5, y: head.y + max(s * 0.47, top + s * 0.10) + up * s * 0.12), size: r * 2 * grow, rot: 0, up > 0.05 ? 0xF9A94B : 0xFFD9A0, alpha: 1)
         }
     }
 

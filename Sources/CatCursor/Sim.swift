@@ -119,7 +119,7 @@ enum Sim {
         Marker.draw(in: c, frame: o, style: .laser, yarn: coat.cgHex(coat.yarn), scale: CGFloat(s))
         c.restoreGState()
         c.saveGState(); c.translateBy(x: o.root.x, y: o.root.y)
-        Effects.draw(o.effects, in: c, head: CGPoint(x: CGFloat(rig.headScreen.x * s), y: CGFloat(rig.headScreen.y * s)), scale: CGFloat(s))
+        Effects.draw(o.effects, in: c, head: CGPoint(x: CGFloat(rig.headScreen.x * s), y: CGFloat(rig.headScreen.y * s)), scale: CGFloat(s), top: CGFloat(rig.earTop * s))
         c.restoreGState()
 
         // 點擊點：細十字，中間留空才看得到手有沒有碰到

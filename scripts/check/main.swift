@@ -183,7 +183,7 @@ if only == "all" || only == "react" {
     for hz in [30.0, 60, 120] { let q = Run(hz: hz); q.go(0.3); var last = 0.0, full = 0.0
         q.go(1.2, { t, f in f.volumeChanged = t == 0 }, each: { o, _ in guard o.mode == .meow else { return }
             let c = CGContext(data: nil, width: 300, height: 300, bitsPerComponent: 8, bytesPerRow: 1200, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            c.translateBy(x: 100, y: 50); Effects.draw(o.effects, in: c, head: CGPoint(x: 20, y: 60), scale: 58)
+            c.translateBy(x: 100, y: 50); Effects.draw(o.effects, in: c, head: CGPoint(x: 20, y: 60), scale: 58, top: 0)
             let d = c.makeImage()!.dataProvider!.data! as Data; last = Double(stride(from: 3, to: d.count, by: 4).map { d[$0] }.max()!) / 255; full = max(full, last) })
         check(full > 0.99 && last < 0.15, String(format: "%.0fHz 喵的對話框：最濃 %.2f，動作最後一幀剩 %.2f", hz, full, last)) }
     // 每種語言的「喵！」長短不同，對話框都不能超出桌面那塊畫布（超出會被切掉）
@@ -193,7 +193,7 @@ if only == "all" || only == "react" {
             let g = Rig(pose: Anim.meow(AnimContext(), t: t), yaw: yaw, coat: coat, pixels: V2(200, 200), unitsPerPixel: 2.5 / 200, ink: 0.013, border: 0.026, time: 0)
             let c = CGContext(data: nil, width: w, height: w, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             c.translateBy(x: CGFloat(w) / 2 - CGFloat(Rig.canvasCenter.x) * s, y: CGFloat(w) / 2 - CGFloat(Rig.canvasCenter.y) * s)
-            Effects.draw([Effect(kind: .meow, t: t)], in: c, head: CGPoint(x: CGFloat(g.headScreen.x) * s, y: CGFloat(g.headScreen.y) * s), scale: s)
+            Effects.draw([Effect(kind: .meow, t: t)], in: c, head: CGPoint(x: CGFloat(g.headScreen.x) * s, y: CGFloat(g.headScreen.y) * s), scale: s, top: CGFloat(g.earTop) * s)
             let d = c.data!.assumingMemoryBound(to: UInt8.self)
             for y in 0..<w { for x in 0..<w where d[(y * w + x) * 4 + 3] > 5 { room = min(room, x - out, y - out, out + side - 1 - x, out + side - 1 - y) } } }
         check(room >= 0, "\(l.name)的「\(L10n.tables[l]?["meow"] ?? "")」離畫布邊界至少 \(room) pt") }

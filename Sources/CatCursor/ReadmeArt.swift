@@ -49,7 +49,7 @@ enum ReadmeArt {
             if !front { body() }
             if let e = stage.effect {
                 c.saveGState(); c.translateBy(x: foot.x, y: foot.y)
-                Effects.draw([e], in: c, head: CGPoint(x: CGFloat(rig.headScreen.x) * unit, y: CGFloat(rig.headScreen.y) * unit), scale: unit); c.restoreGState()
+                Effects.draw([e], in: c, head: CGPoint(x: CGFloat(rig.headScreen.x) * unit, y: CGFloat(rig.headScreen.y) * unit), scale: unit, top: CGFloat(rig.earTop) * unit); c.restoreGState()
             }
             Preview.write(c.makeImage()!, String(format: "%@/%03d.png", dir, i))
         }
@@ -128,7 +128,7 @@ enum ReadmeArt {
         c.draw(cat, in: CGRect(x: o.root.x - side / 2, y: o.root.y + CGFloat(Rig.canvasCenter.y * s) - side / 2, width: side, height: side))
         c.saveGState(); c.translateBy(x: f.pointer.x, y: f.pointer.y); Marker.draw(in: c, frame: o, style: .laser, yarn: hex(coat.yarn), scale: CGFloat(s)); c.restoreGState()
         c.saveGState(); c.translateBy(x: o.root.x, y: o.root.y)
-        Effects.draw(o.effects, in: c, head: CGPoint(x: CGFloat(rig.headScreen.x * s), y: CGFloat(rig.headScreen.y * s)), scale: CGFloat(s)); c.restoreGState()
+        Effects.draw(o.effects, in: c, head: CGPoint(x: CGFloat(rig.headScreen.x * s), y: CGFloat(rig.headScreen.y * s)), scale: CGFloat(s), top: CGFloat(rig.earTop * s)); c.restoreGState()
         c.endTransparencyLayer()
         return c.makeImage()
     }

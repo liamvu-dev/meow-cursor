@@ -519,6 +519,7 @@ final class CatStageView: NSView {
         if !fx.isEmpty || !fxLayer.effects.isEmpty {
             fxLayer.effects = fx; fxLayer.foot = foot; fxLayer.unit = unit
             fxLayer.head = CGPoint(x: CGFloat(rig.headScreen.x) * unit, y: CGFloat(rig.headScreen.y) * unit)
+            fxLayer.top = CGFloat(rig.earTop) * unit
             fxLayer.setNeedsDisplay()
         }
     }
@@ -526,11 +527,11 @@ final class CatStageView: NSView {
 
 /// 特效層，跟桌面用同一套畫法
 final class PanelFXLayer: CALayer {
-    var effects: [Effect] = [], foot = CGPoint.zero, head = CGPoint.zero, unit: CGFloat = 1
+    var effects: [Effect] = [], foot = CGPoint.zero, head = CGPoint.zero, unit: CGFloat = 1, top: CGFloat = 0
     override func draw(in ctx: CGContext) {
         guard !effects.isEmpty else { return }
         ctx.translateBy(x: foot.x, y: foot.y)
-        Effects.draw(effects, in: ctx, head: head, scale: unit * 0.88)
+        Effects.draw(effects, in: ctx, head: head, scale: unit * 0.88, top: top)
     }
 }
 

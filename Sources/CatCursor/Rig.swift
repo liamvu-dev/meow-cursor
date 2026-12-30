@@ -11,6 +11,12 @@ struct Rig {
     var uniforms = [V4](repeating: .zero, count: 60)
     /// 頭頂在螢幕上的位置（相對腳底，單位）
     private(set) var headScreen = V2(0, 0)
+    /// Fork: highest ear tip on screen, relative to the head centre
+    /// (units). Effects spawn above the ears, and the fork ear is far
+    /// taller than the one their fixed offsets were authored for --
+    /// chibi tip is 0.47 (front) to 0.56 (profile) above the centre vs
+    /// 0.28-0.37 originally (sim_effects_top.py).
+    private(set) var earTop: Float = 0
 
     /// 世界座標（x 右、y 遠、z 高）投影到螢幕
     static func project(_ w: V3) -> V2 { V2(w.x, w.y * sinB + w.z * cosB) }
@@ -198,6 +204,7 @@ struct Rig {
 
         let hw = rz * (rpr * (head - c) + c) + lift
         headScreen = Rig.project(hw)
+        earTop = max(screen(48).y, screen(51).y) - headScreen.y
     }
 }
 
