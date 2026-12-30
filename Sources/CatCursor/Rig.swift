@@ -170,7 +170,15 @@ struct Rig {
         // ---- 給 shader 的體型：頭與眼睛倍率、整隻與頭的外接球（光線行進提早跳過用）、耳朵與脖子倍率 ----
         let far = (Array(26..<34) + [6, 16, 19, 22, 25, 48, 51]).map { simd_length(V3(u[$0].x, u[$0].y, u[$0].z) - V3(0.03, 0, 0.38)) }.max()!
         u[52] = V4(H, b.eye, max(0.95, far + 0.08), TH)
-        u[53] = V4(max(0.46 * H, tipReach + 0.09), H * E, 1 + (W - 1) * 0.6, 0)
+        // Tail bounding sphere (centre = 4th tail point u[29], radius in
+        // u[53].w, previously unused) so Shader/CoatSkin can skip the
+        // 7-capsule dTail when it cannot affect the smin result.
+        // radius = farthest tail point + thickest tail radius, which
+        // lower-bounds every capsule (see sim_tail_bound.py).
+        func tailAt(_ i: Int) -> V3 { V3(u[i].x, u[i].y, u[i].z) }
+        let tailR = (26..<34).map { simd_length(tailAt($0) - tailAt(29)) }.max()!
+            + (26..<34).map { u[$0].w }.max()!
+        u[53] = V4(max(0.46 * H, tipReach + 0.09), H * E, 1 + (W - 1) * 0.6, tailR)
         if let c = coat.collar { Collar.put(on: &u, color: Coat.rgb(c), bell: coat.bell == true ? Coat.rgb(coat.color("bell")) : nil, big: H, curl: ball, upright: level, viewer: inv * V3(0, -1, 0)) }
         uniforms = u
 

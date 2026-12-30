@@ -135,7 +135,13 @@ float mapD(float3 p, U u, uint mask) {
     float t, torso = mask & M_TORSO ? dSpine(p, u, t) : FAR, body = torso;
     for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) body = min(body, smin(torso, dLeg(p, u, i, t), 0.05));
     float under = body;
-    if (mask & M_TAIL) body = min(body, smin(torso, dTail(p, u, t), 0.035));
+    if (mask & M_TAIL) {
+        // Tail bounding sphere (centre u[U_TAIL+3], radius U_BODY2.w from
+        // Rig): lb <= dTail and smin is monotone, so when even lb cannot
+        // beat body the 7 capsule distances cannot change the result.
+        float lb = length(p - u[U_TAIL + 3].xyz) - u[U_BODY2].w;
+        if (smin(torso, lb, 0.035) < body) body = min(body, smin(torso, dTail(p, u, t), 0.035));
+    }
     if (mask & M_COLLAR) body = min(body, min(dBand(p, u, dUnder(torso, under)), dBell(p, u)));
     if (!(mask & M_HEAD)) return body;
     float hb = length(p - u[U_HEAD].xyz) - u[U_BODY2].x;

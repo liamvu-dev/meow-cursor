@@ -59,7 +59,9 @@ struct CoatSkin {
         let far = simd_length(p - V3(0.03, 0, 0.38)) - u[52].z; if far > 0.25 { return far }
         let torso = spine(p); var body = torso
         for i in 0..<4 { body = min(body, Self.smin(torso, leg(p, i), 0.05)) }
-        body = min(body, Self.smin(torso, tail(p).d, 0.035))
+        // 跟 Shader 的 mapD 一致：尾巴外接球（中心 u[29]、半徑 u[53].w）夠遠就跳過 7 節膠囊
+        let tailLB = simd_length(p - at(29)) - u[53].w
+        if Self.smin(torso, tailLB, 0.035) < body { body = min(body, Self.smin(torso, tail(p).d, 0.035)) }
         let near = simd_length(p - at(9)) - u[53].x; if near > body { return body }
         // 跟 Shader 的 mapD 一致：耳朵外接球（半徑在 Rig 寫進第一個耳點的 w）夠遠就跳過三角形距離
         let head = skull(p); var earD: Float = 1e9
