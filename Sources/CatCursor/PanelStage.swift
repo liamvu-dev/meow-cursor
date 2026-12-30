@@ -103,7 +103,7 @@ final class PanelArt {
         let r = PanelStage.reach(coat, a), roomy = r.top < 1.68 && r.low < 0.68 && r.side < 1.18
         let span: Float = roomy ? 2.4 : 2 * max(r.side, (r.top + r.low) / 2) + 0.06, center = V2(0, roomy ? 0.5 : (r.top - r.low) / 2)
         let px = Int(CGFloat(span) * unit * 2)
-        let pose = PanelMotion.pose(a.mode, t: a.still, time: a.still)
+        let pose = PanelMotion.pose(a.mode, t: a.still, time: a.still, leg: coat.homePhysique.leg)
         var g = PanelArt.rig(coat, pose, yaw: a.yaw, center: center, span: span, px: Float(px), ink: 0.015, border: 0.036, time: a.still)
         PanelArt.noShadow(&g)
         guard var full = renderer.image(g, coat: coat, size: px) else { return nil }
@@ -310,7 +310,7 @@ final class PanelStage: ObservableObject {
     static func reach(_ coat: Coat, _ a: PanelAction) -> Reach {
         var r = Reach(); let n = 16, long = a.length > 0 ? a.length : 6
         if a.mode == .drag { r.addBall() }
-        for j in 0...n { let t = long * Float(j) / Float(n); r.add(coat, PanelMotion.pose(a.mode, t: t, time: t), t) }
+        for j in 0...n { let t = long * Float(j) / Float(n); r.add(coat, PanelMotion.pose(a.mode, t: t, time: t, leg: coat.homePhysique.leg), t) }
         r.top += 0.02; return r
     }
 
@@ -343,7 +343,7 @@ final class PanelStage: ObservableObject {
         let mode = mode
         if time > blinkAt + 0.16 { blinkAt = time + 1.8 + 2.6 * abs(sin(time * 12.9)) }
         let blink = bump((time - blinkAt) / 0.16)
-        let target = brush != nil ? PanelMotion.posing(yaw: yaw) : PanelMotion.pose(mode, t: clock, time: time, blink: blink)
+        let target = brush != nil ? PanelMotion.posing(yaw: yaw) : PanelMotion.pose(mode, t: clock, time: time, blink: blink, leg: shape.leg)
         pose = since < 0.24 ? Pose.mix(from, target, smooth(0, 0.24, since)) : target
         reframe(dt)
         effect = PanelMotion.effect(mode).map { Effect(kind: $0, t: clock) }

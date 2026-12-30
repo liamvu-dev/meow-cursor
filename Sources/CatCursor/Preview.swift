@@ -161,23 +161,26 @@ enum Preview {
     /// 每個動作一列、時間往右
     static func sheet(_ r: Renderer, _ coat: Coat, _ out: String) {
         let cell = 230, cols = 8, yaw: Float = -0.75 * .pi
+        // Fork: stride/gesture scale follows the coat's leg length, like Brain
+        let leg = coat.homePhysique.leg
+        func ctx() -> AnimContext { var c = AnimContext(); c.leg = leg; return c }
         let rows: [(String, (Float) -> Pose)] = [
-            ("走路", { var c = AnimContext(); c.moving = 1; c.gait = $0; return Anim.move(c) }),
-            ("跑步", { var c = AnimContext(); c.moving = 1; c.run = 1; c.gait = $0; return Anim.move(c) }),
-            ("左鍵", { var c = AnimContext(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: true) }),
-            ("右鍵", { var c = AnimContext(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: false) }),
-            ("中鍵", { var c = AnimContext(); c.time = $0; return Anim.both(c, t: $0 * 0.6) }),
-            ("拖曳", { var c = AnimContext(); c.moving = 1; c.time = $0; c.gait = $0; return Anim.drag(c) }),
-            ("載入", { var c = AnimContext(); c.time = $0 * 1.5; return Anim.load(c) }),
-            ("滾動", { var c = AnimContext(); c.spin = $0 * tau; return Anim.roll(c) }),
-            ("音量", { Anim.meow(AnimContext(), t: $0 * 0.8) }),
-            ("輕晃", { Anim.purr(AnimContext(), t: $0 * 2.1) }),
-            ("大力晃", { Anim.dizzy(AnimContext(), t: $0 * 2.7) }),
-            ("坐", { var c = AnimContext(); c.time = $0 * 6; return Anim.sit(c) }),
-            ("理毛", { Anim.groom(AnimContext(), t: $0 * 3) }),
-            ("趴", { var c = AnimContext(); c.time = $0 * 4; return Anim.lie(c) }),
-            ("睡", { var c = AnimContext(); c.time = $0 * 4; return Anim.sleep(c) }),
-            ("伸懶腰", { Anim.stretch(AnimContext(), t: $0 * 1.4) }),
+            ("走路", { var c = ctx(); c.moving = 1; c.gait = $0; return Anim.move(c) }),
+            ("跑步", { var c = ctx(); c.moving = 1; c.run = 1; c.gait = $0; return Anim.move(c) }),
+            ("左鍵", { var c = ctx(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: true) }),
+            ("右鍵", { var c = ctx(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: false) }),
+            ("中鍵", { var c = ctx(); c.time = $0; return Anim.both(c, t: $0 * 0.6) }),
+            ("拖曳", { var c = ctx(); c.moving = 1; c.time = $0; c.gait = $0; return Anim.drag(c) }),
+            ("載入", { var c = ctx(); c.time = $0 * 1.5; return Anim.load(c) }),
+            ("滾動", { var c = ctx(); c.spin = $0 * tau; return Anim.roll(c) }),
+            ("音量", { Anim.meow(ctx(), t: $0 * 0.8) }),
+            ("輕晃", { Anim.purr(ctx(), t: $0 * 2.1) }),
+            ("大力晃", { Anim.dizzy(ctx(), t: $0 * 2.7) }),
+            ("坐", { var c = ctx(); c.time = $0 * 6; return Anim.sit(c) }),
+            ("理毛", { Anim.groom(ctx(), t: $0 * 3) }),
+            ("趴", { var c = ctx(); c.time = $0 * 4; return Anim.lie(c) }),
+            ("睡", { var c = ctx(); c.time = $0 * 4; return Anim.sleep(c) }),
+            ("伸懶腰", { Anim.stretch(ctx(), t: $0 * 1.4) }),
         ]
         let c = context(cell * cols + 90, cell * rows.count, CGColor(gray: 0.91, alpha: 1))
         for (j, row) in rows.enumerated() {

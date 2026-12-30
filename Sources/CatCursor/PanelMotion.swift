@@ -50,8 +50,8 @@ enum PanelMotion {
     }
 
     /// 某個動作演到第 t 秒的姿勢
-    static func pose(_ mode: Mode, t: Float, time: Float, blink: Float = 0) -> Pose {
-        var c = AnimContext(); c.time = time; c.blink = blink
+    static func pose(_ mode: Mode, t: Float, time: Float, blink: Float = 0, leg: Float = 1) -> Pose {
+        var c = AnimContext(); c.time = time; c.blink = blink; c.leg = leg // Fork: preview gestures scale with leg, like Brain
         switch mode {
         case .move: return Anim.stand(c)
         case .pawL, .pawR: c.press = 1; return Anim.paw(c, t: t, left: mode == .pawL)

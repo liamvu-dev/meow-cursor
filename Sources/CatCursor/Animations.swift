@@ -16,9 +16,10 @@ struct AnimContext {
     var target = V3(0.55, 0, 0.1) // 點擊位置換算到貓座標
     var press: Float = 0         // 按住時 1，放開回 0
     var blink: Float = 0
-    /// Fork: leg-length multiplier (Physique.leg). Stride and foot lift scale
-    /// with it, so stub legs scurry instead of stretching past their IK reach.
-    /// Brain scales the gait cycle by the same factor; 1 = original gait.
+    /// Fork: leg-length multiplier (Physique.leg). Stride, foot lift and
+    /// raised-paw gestures scale with it, so stub legs scurry and wave
+    /// instead of stretching past their IK reach. Brain scales the gait
+    /// cycle by the same factor; 1 = original motion.
     var leg: Float = 1
     /// 觀眾看到的是貓的哪一側：1 左側、-1 右側。尾巴、側躺、理毛都朝那側做，才看得到
     var side: Float = 1
@@ -26,6 +27,19 @@ struct AnimContext {
 
 enum Anim {
     static let pawZ: Float = 0.045
+
+    /// Fork: how far a free raised paw reaches from the chest, by leg
+    /// length. The gesture targets below were authored for the standard
+    /// skeleton; at leg 0.5 the IK reach halves but the target does not, so
+    /// the forearm capsule stretched to ~1.9x its segment (both/groom,
+    /// measured against Rig's physique fit). leg^0.75 brings both to ~1.0x
+    /// and groom to ~1.26x reach. Capped at 1: long legs keep the original
+    /// gesture, and leg = 1 is bit-identical. Pinned paws (click/drag) and
+    /// grounded paws are never scaled -- they must stay where they are.
+    private static func reachScale(_ c: AnimContext) -> Float {
+        let leg = max(c.leg, 0.01)
+        return min(1, sqrt(leg * sqrt(leg))) // leg^0.75
+    }
 
     static func stand(_ c: AnimContext) -> Pose {
         var p = Pose()
@@ -121,8 +135,9 @@ enum Anim {
         p.hip = simd_mix(p.hip, V3(-0.12, 0, 0.30), V3(repeating: k))
         p.chest = simd_mix(p.chest, V3(0.02, 0, 0.60), V3(repeating: k))
         p.head = simd_mix(p.head, V3(0.09, 0, 0.87), V3(repeating: k))
-        p.pawFL = simd_mix(p.pawFL, V3(0.22, 0.31, 0.76 + w), V3(repeating: k))
-        p.pawFR = simd_mix(p.pawFR, V3(0.22, -0.31, 0.76 - w), V3(repeating: k))
+        let chestUp = V3(0.02, 0, 0.60), reach = reachScale(c)
+        p.pawFL = simd_mix(p.pawFL, chestUp + (V3(0.22, 0.31, 0.76 + w) - chestUp) * reach, V3(repeating: k))
+        p.pawFR = simd_mix(p.pawFR, chestUp + (V3(0.22, -0.31, 0.76 - w) - chestUp) * reach, V3(repeating: k))
         p.pawHL = V3(-0.08, 0.10, pawZ); p.pawHR = V3(-0.08, -0.10, pawZ)
         p.tailPitch = lerp(p.tailPitch, 0.15, k)
         p.lift = bump(t / 0.22) * 0.06
@@ -171,7 +186,7 @@ enum Anim {
         var p = sit(c)
         let k = smooth(0, 0.35, t) * (1 - smooth(2.6, 2.95, t))
         let lick = sin(t * 13)
-        let up = V3(0.33, 0.045 * c.side, 0.54 + lick * 0.018)
+        let up = p.chest + (V3(0.33, 0.045 * c.side, 0.54 + lick * 0.018) - p.chest) * reachScale(c)
         if c.side > 0 { p.pawFL = simd_mix(p.pawFL, up, V3(repeating: k)) } else { p.pawFR = simd_mix(p.pawFR, up, V3(repeating: k)) }
         p.headPitch = (-0.30 + lick * 0.10) * k; p.headYaw = 0.10 * k * c.side; p.headRoll = 0.12 * k * c.side
         p.eyeOpen = lerp(p.eyeOpen, 0.0, k); p.mouth = k * (0.25 + 0.2 * lick)
