@@ -118,3 +118,41 @@ In `dSkull` (head-local, before head scale):
   change; a v2 format only if new channels (squash) get saved.
 - Mac-only first + PhotoCoat frozen: assumed yes in this spec;
   PhotoCoat fit targets the old skull and will need re-fit after B.
+
+## Final black-cat form (approved 2026-12-30, implemented)
+
+After render/check rounds against the owner's reference image (flat black
+silhouette, thick white sticker outline, tall rounded-triangle ears, plain
+yellow oval ring eyes, blank face, fat one-piece body, stub legs, thick
+curved tail), the fork form is:
+
+- Physique (`Physique.chibi`, slider ranges widened, format unchanged):
+  head 1.38, eye 1.50, ear 1.0, earSpread 1.18, neck 0.78, length 0.64,
+  girth 1.86, leg 0.50, legThick 2.0, tail 1.05, tailThick 1.75.
+- Skull: ellipsoid r 0.198 scale (0.98, 0.86, 1.02), cheeks r 0.112 at
+  (0.048, ±0.090, -0.062), muzzle r 0.040 at (0.130, ±0.018, -0.062);
+  tile skull radius 0.31H.
+- Ears: wide base A (0.085, ±0.050, 0.138), B (-0.085, ±0.150, 0.126),
+  tip (-0.006, ±0.118, 0.398) head-local; shader unions two crossed
+  triangles (smin k 0.035, thickness 0.033) so the ear reads as a wide
+  triangle from front, back, profile and 3/4. No pink inner ear.
+- Eyes: yellow oval rings on the tangent plane at (0.118, ±0.118, -0.006),
+  radii (0.028, 0.033) x eye scale, ring half-width 0.0073 x eye scale;
+  readable in profile. No nose, no closed mouth; happy/closed lids,
+  dizzy spiral and open meow mouth remain.
+- Default cat: plain black template (#17171B, eye #F5B83D) is the starter;
+  desktop sticker border thickened (ink 0.6/s, border 2.6/s).
+- Saved cats and .meowcat files are untouched; physique values clamp to
+  the widened ranges on decode.
+
+Iteration log (Python SDF port, sheets checked by eye each round):
+1. Ear plane turned forward: front/back fixed, 3/4 near ear flattened.
+2. Diagonal ear plane + lateral tangent ring eyes: profile eye fixed,
+   3/4 ear still a thin stick / flat flap.
+3. Crossed-triangle ear volume: triangle read from every angle.
+4. Cross narrowed (0.38), near-ear lift compensation removed.
+5. Smooth union (smin) on the cross; final hero + 3 sheets rendered.
+
+Not yet verified on a real Mac (Linux dev machine, no Swift/Metal):
+build, in-app form at cursor size, screenshot/fullscreen/text-cursor
+behaviour, CPU/battery.

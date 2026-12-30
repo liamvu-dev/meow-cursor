@@ -92,19 +92,22 @@ float dTail(float3 p, U u, thread float& uu) {
     return m;
 }
 float dSkull(float3 q) {
-    // 楔形臉：頭頂寬、下巴窄，口鼻往前突
-    float d = length(q * float3(1.04, 0.95, 1.06) - float3(0, 0, 0.012)) - 0.188;
+    // Fork form: round wide skull, full cheeks, short muzzle (blank face)
+    float d = length(q * float3(0.98, 0.86, 1.02) - float3(0, 0, 0.012)) - 0.198;
     float3 m = float3(q.x, abs(q.y), q.z);
-    d = smin(d, length(m - float3(0.060, 0.066, -0.055)) - 0.104, 0.07);
-    d = smin(d, length(m - float3(0.166, 0.022, -0.070)) - 0.058, 0.055);
+    d = smin(d, length(m - float3(0.048, 0.090, -0.062)) - 0.112, 0.085);
+    d = smin(d, length(m - float3(0.130, 0.018, -0.062)) - 0.040, 0.055);
     return d;
 }
 constant float EARCUP = 0.040;
 float dEar(float3 p, U u, int i) {
-    // 兩片三角形折成 V 形的耳殼，從任何角度看都有寬度
+    // Fork form: two crossed triangles sharing the tip, smooth-unioned.
+    // A flat ear always has a dead angle (thin stick from the front, flat
+    // flap in 3/4); the cross reads as a wide triangle from every side.
     int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, T = u[o + 2].xyz;
-    float3 M = (A + B) * 0.5 - normalize(cross(B - A, T - A)) * ((i == 0 ? EARCUP : -EARCUP) * u[U_BODY2].y);
-    return min(tri(p, A, M, T), tri(p, M, B, T)) - 0.028;
+    float3 M = (A + B) * 0.5, axis = B - A;
+    float3 perp = normalize(float3(-axis.y, axis.x, 0.0)) * length(axis) * 0.38;
+    return smin(tri(p, A, B, T), tri(p, M + perp, M - perp, T), 0.035) - 0.033;
 }
 
 /// 項圈：離頭一樣遠、沿著身體表面鼓起來的一圈。身體多粗它就多大，所以不會浮起來。under 是到墊在下面那一層的距離
@@ -166,7 +169,7 @@ void gather(thread Tile& t, U u, float reach) {
         t.bone(M_LEG << i, paw, paw + float3(0.022, 0, -0.002) * th, 0.057 * th + 0.014, reach * 1.14);
     }
     for (int i = 0; i < TAILN - 1; i++) t.bone(M_TAIL, u[U_TAIL + i].xyz, u[U_TAIL + i + 1].xyz, max(u[U_TAIL + i].w, u[U_TAIL + i + 1].w), reach);
-    t.bone(M_SKULL, h, h, 0.29 * H, reach);
+    t.bone(M_SKULL, h, h, 0.31 * H, reach);
     for (int i = 0; i < 2; i++) {
         int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, P = u[o + 2].xyz, m = (A + B + P) / 3.0;
         t.bone(M_EAR << i, m, m, max(length(A - m), max(length(B - m), length(P - m))) + EARCUP * u[U_BODY2].y + 0.036, reach);
@@ -212,57 +215,45 @@ float3 coat(Tex tx, int part, float2 uv, float lod) {
 }
 
 float3 face(float3 c, float3 q, U u, float px) {
-    float2 f = q.yz;
+    // Fork form: plain yellow oval ring eyes on the tangent plane at each
+    // eye centre (readable front, 3/4 and profile), otherwise blank face.
+    // Happy/closed lids, dizzy spiral and the open meow mouth stay.
     float open = u[U_T].w, happy = u[U_HF].w, mouth = u[U_HL].w, dizzy = u[U_FACE].z;
     float3 ink = float3(0.13, 0.10, 0.10);
-    // 閉眼線畫在黑毛上要用淺色才看得見
-    float3 lid = dot(c, float3(0.3, 0.6, 0.1)) < 0.4 ? float3(0.80, 0.74, 0.72) : ink;
     float aa = px * 0.75, es = u[U_BODY].y, ae = aa / es;
     for (int s = -1; s <= 1; s += 2) {
-        float2 e = (f - float2(0.092 * s, 0.012)) / es;
-        float2 er = float2(0.054, 0.062);
+        float3 cen = float3(0.118, 0.118 * s, -0.006) + float3(0, u[U_FACE].x, u[U_FACE].y) * 0.35;
+        float3 n = normalize(cen);
+        float3 t1 = normalize(cross(n, float3(0, 0, 1)));
+        float3 t2 = cross(n, t1);
+        float3 rel = q - cen;
+        float2 e = float2(dot(rel, t1), dot(rel, t2)) / es;
+        float vis = smoothstep(-0.055, -0.015, dot(rel, n));
+        float3 iris = dizzy > 0.5 ? float3(1.0) : u[s > 0 ? U_EYE : U_EYER].rgb;
         if (happy > 0.5) {
-            float d = abs(length(e - float2(0, -0.022)) - 0.044) - 0.0085;
-            c = mix(c, lid, (1.0 - smoothstep(-ae, ae, d)) * step(-0.012, e.y));
+            float d = abs(length(e - float2(0, -0.015)) - 0.030) - 0.006;
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * step(-0.008, e.y) * vis);
         } else if (open < 0.22) {
-            float d = abs(length(e - float2(0, 0.040)) - 0.050) - 0.0085;
-            c = mix(c, lid, (1.0 - smoothstep(-ae, ae, d)) * step(e.y, 0.014));
+            float d = abs(length(e - float2(0, 0.027)) - 0.034) - 0.006;
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * step(e.y, 0.010) * vis);
         } else {
-            er.y *= open;
+            float2 er = float2(0.028, 0.033 * open);
             float d = (length(e / er) - 1.0) * min(er.x, er.y);
-            c = mix(c, ink, 1.0 - smoothstep(-ae, ae, d - 0.010));
-            float3 iris = dizzy > 0.5 ? float3(1.0) : u[s > 0 ? U_EYE : U_EYER].rgb;   // 正的那邊是貓的左眼
-            c = mix(c, iris, 1.0 - smoothstep(-ae, ae, d));
-            float2 l = e - u[U_FACE].xy;
             if (dizzy > 0.5) {
-                float a = atan2(l.y, l.x), r = length(l);
-                c = mix(c, ink, smoothstep(0.1, 0.5, sin(r * 210.0 - a * s + u[U_VIEW].w * 9.0)) * step(d, 0.0));
-            } else {
-                float pd = max((length(l / float2(0.034, 0.043)) - 1.0) * 0.034, d);
-                c = mix(c, float3(0.07, 0.06, 0.07), 1.0 - smoothstep(-ae, ae, pd));
-                float hd = max(length(e - float2(-0.013, 0.020)) - 0.0125, d);
-                c = mix(c, float3(1), 1.0 - smoothstep(-ae, ae, hd));
+                float a = atan2(e.y, e.x), r = length(e);
+                c = mix(c, ink, smoothstep(0.1, 0.5, sin(r * 210.0 - a * s + u[U_VIEW].w * 9.0)) * step(d, 0.0) * vis);
             }
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0073)) * vis);
         }
     }
-    float2 n = (f - float2(0, -0.048)) / 1.15;
-    float nd = max(abs(n.x) * 0.80 - n.y * 0.60 - 0.0135, n.y - 0.0125);
-    float2 mm = f - float2(0, -0.062);
     if (mouth > 0.08) {
+        float2 f = q.yz;
         float2 mc = f - float2(0, -0.088 - 0.012 * mouth);
         float md = (length(mc / float2(0.030 + 0.012 * mouth, 0.036 * mouth + 0.004)) - 1.0) * 0.02;
         c = mix(c, float3(0.42, 0.13, 0.15), 1.0 - smoothstep(-aa, aa, md));
         float td = max(length((mc - float2(0, -0.020 * mouth)) / float2(1.2, 1)) - 0.018 * mouth, md);
         c = mix(c, float3(0.95, 0.55, 0.56), 1.0 - smoothstep(-aa, aa, td));
-    } else {
-        float2 w = float2(abs(mm.x) - 0.021, mm.y + 0.012);
-        float wd = max(abs(length(w) - 0.021) - 0.0045, w.y);
-        c = mix(c, ink, 0.85 * (1.0 - smoothstep(-aa, aa, wd)));
     }
-    // 鼻子要有深色輪廓，縮小後才不會跟旁邊的斑混在一起；下緣兩側加粗當鼻孔
-    float rim = mix(0.0062, 0.0030, smoothstep(0.004, 0.012, n.y));
-    c = mix(c, u[U_NOSE].rgb * float3(0.40, 0.30, 0.32), 1.0 - smoothstep(-aa, aa, nd - rim));
-    c = mix(c, u[U_NOSE].rgb, 1.0 - smoothstep(-aa, aa, nd));
     return c;
 }
 
@@ -333,7 +324,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
     if (min(dh, de) < body + 0.01) {
         float3 dir = normalize(q);
         float3 hc = coat(tx, 1, float2(atan2(dir.y, dir.x), asin(clamp(dir.z, -1.0, 1.0))) * 180.0 / M_PI_F, lod);
-        if (q.x > 0.02 && de > 0.004) hc = face(hc, q, u, px / u[U_BODY].x);
+        if (q.x > -0.05 && de > 0.004) hc = face(hc, q, u, px / u[U_BODY].x);
         if (de < dh + 0.01) {
             int s = de0 < de1 ? 0 : 1, o = U_EAR + s * 3;
             float3 A = u[o].xyz, B = u[o + 1].xyz, T = u[o + 2].xyz, mid = (A + B) * 0.5;
@@ -343,8 +334,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
             float ctr = dot(T - mid, ab) * eu;
             float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.5 * (1.0 - eu) + 0.016);
             float3 ec = coat(tx, 7 + s, float2(eu, clamp(w, -1.0, 1.0)), lod);
-            float inner = step(0.004, dot(p - mid, nr) + EARCUP * u[U_BODY2].y * (1.0 - eu) * (1.0 - min(abs(w), 1.0))) * (1.0 - smoothstep(0.76, 0.88, abs(w))) * (1.0 - smoothstep(0.84, 0.92, eu));
-            ec = mix(ec, u[U_EARIN].rgb, inner);
+            // Fork form: no pink inner ear, ear stays coat colour
             hc = mix(hc, ec, smoothstep(-0.008, 0.004, dh - de));
         }
         c = mix(c, hc, smoothstep(-0.006, 0.004, body - min(dh, de)));

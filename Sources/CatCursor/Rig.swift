@@ -147,9 +147,11 @@ struct Rig {
         for s in 0..<2 {
             let k: Float = s == 0 ? 1 : -1, e = p.earBack
             // 大耳朵、開口朝外側，從側面看也有寬度
-            let pts = [V3(0.046, 0.050, 0.142), V3(-0.056, 0.170, 0.074), V3(-0.020 - 0.19 * e, 0.206 + 0.04 * e + 0.16 * open, 0.314 - 0.10 * e - 0.10 * max(0, open))]
+            // Fork form: wide ear base spanning x and y, tall rounded tip,
+            // so the ear reads as a triangle from front, back and profile
+            let pts = [V3(0.085, 0.050, 0.138), V3(-0.085, 0.150, 0.126), V3(-0.006 - 0.19 * e, 0.118 + 0.04 * e + 0.16 * open, 0.398 - 0.10 * e - 0.10 * max(0, open))]
             for (j, q) in pts.enumerated() {
-                let root = V3(-0.005, 0.110, 0.108), w = E == 1 ? q : root + (q - root) * E   // 以耳根為中心放大
+                let root = V3(-0.005, 0.100, 0.120), w = E == 1 ? q : root + (q - root) * E   // 以耳根為中心放大
                 u[46 + s * 3 + j] = V4(headPt(w.x, w.y * k, w.z), 0); tipReach = max(tipReach, simd_length(w) * H)
             }
         }

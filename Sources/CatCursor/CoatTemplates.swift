@@ -115,7 +115,7 @@ enum CoatTemplates {
     }
     static let all: [Coat] = [
         make("white", "白貓", [:], eye: "#6FA6D2", nose: "#E99A9C", ear: "#F0B9B4", yarn: "#F2A65A", []),
-        make("black", "黑貓", ["main": "#29262B"], eye: "#C9A93C", nose: "#6E575C", ear: "#8D6C70", yarn: "#E2574C", cover("main")),
+        make("black", "黑貓", ["main": "#17171B"], eye: "#F5B83D", nose: "#17171B", ear: "#17171B", yarn: "#E2574C", cover("main")),
         make("grey", "灰貓", ["main": "#8A919C"], eye: "#D09A3A", nose: "#8C7078", ear: "#C9A3A6", yarn: "#F3C64B", cover("main")),
         make("tuxedo", "賓士貓", ["main": "#29262B"], eye: "#B9B04A", nose: "#E58E92", ear: "#E3A9A6", yarn: "#E2574C", cover("main"), white: ["白嘴巴", "白鼻樑", "白胸口", "白肚子", "白襪子"]),
         make("greywhite", "灰白貓", ["main": "#8A919C"], eye: "#D09A3A", nose: "#E58E92", ear: "#EBB3AE", yarn: "#F3C64B", cover("main"), white: ["白嘴巴", "白鼻樑", "白胸口", "白肚子", "白襪子"]),

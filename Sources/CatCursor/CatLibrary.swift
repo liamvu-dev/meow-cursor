@@ -80,7 +80,7 @@ final class CatLibrary: ObservableObject {
     @Published private(set) var cats: [Coat]
     /// 這次打開時先放的那隻的 id；使用者挑好第一隻或離開引導之後是 nil
     private(set) var starter: String?
-    static var firstPick: Coat { CoatTemplates.all.first { $0.id == "calico" }! }
+    static var firstPick: Coat { CoatTemplates.all.first { $0.id == "black" }! }   // fork default: plain black cat
     private let builtIn: Set<String>, folder: URL?
 
     /// folder 是 nil 時只放在記憶體（截圖與測試用）
