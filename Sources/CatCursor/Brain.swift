@@ -112,7 +112,7 @@ final class Brain {
         // ---- 姿勢 ----
         var c = AnimContext()
         c.time = Float(clock.truncatingRemainder(dividingBy: 200 * .pi)) // 動作頻率都是 0.01 的倍數，接得起來
-        c.gait = gait; c.run = run; c.moving = moving; c.spin = spin; c.side = side
+        c.gait = gait; c.run = run; c.moving = moving; c.spin = spin; c.side = side; c.leg = physique.leg
         c.press = pressed; c.blink = bump(Float(blinkT) / 0.16)
         c.target = reach((pointer - root) / unit)
         var p = pose(c)
@@ -356,7 +356,11 @@ final class Brain {
         moving += (smooth(0.12, 0.5, gaitSpeed) - moving) * ease(dt, 0.045)
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
         // 一個循環走幾單位，要跟 Anim.walk / run 的步幅一致才不會滑步；太快時限制頻率，不然腿會閃
-        let cycle = lerp(0.25 / 0.6, 0.46 / 0.42, run), cap = lerp(6.5, 8, run)
+        // Fork: stride scales with Physique.leg (see AnimContext.leg), so the
+        // cycle does too; short legs may cycle faster (cap / sqrt(leg)) since
+        // each step is smaller. leg = 1 keeps the original numbers exactly.
+        let leg = max(physique.leg, 0.25)
+        let cycle = lerp(0.25 / 0.6, 0.46 / 0.42, run) * leg, cap = lerp(6.5, 8, run) / sqrt(leg)
         let r = abs(dist) / dt / cycle, knee = cap * 0.8
         let rate = r < knee ? r : knee + cap * 0.2 * (1 - exp(-(r - knee) / (cap * 0.2)))
         gait += (dist < 0 ? -rate : rate) * min(dt, 0.1)

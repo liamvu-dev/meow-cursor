@@ -16,6 +16,10 @@ struct AnimContext {
     var target = V3(0.55, 0, 0.1) // 點擊位置換算到貓座標
     var press: Float = 0         // 按住時 1，放開回 0
     var blink: Float = 0
+    /// Fork: leg-length multiplier (Physique.leg). Stride and foot lift scale
+    /// with it, so stub legs scurry instead of stretching past their IK reach.
+    /// Brain scales the gait cycle by the same factor; 1 = original gait.
+    var leg: Float = 1
     /// 觀眾看到的是貓的哪一側：1 左側、-1 右側。尾巴、側躺、理毛都朝那側做，才看得到
     var side: Float = 1
 }
@@ -55,7 +59,7 @@ enum Anim {
     private static func walk(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
         func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.125, lift: 0.085, stance: 0.6)
+            let (x, z) = foot(c.gait + off, stride: 0.125 * c.leg, lift: 0.085 * c.leg, stance: 0.6)
             return base + V3(x, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawFL = step(s.pawFL, 0.25)
@@ -72,7 +76,7 @@ enum Anim {
     private static func run(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
         func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.23, lift: 0.13, stance: 0.42)
+            let (x, z) = foot(c.gait + off, stride: 0.23 * c.leg, lift: 0.13 * c.leg, stance: 0.42)
             return base + V3(x, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawHR = step(s.pawHR, 0.1)

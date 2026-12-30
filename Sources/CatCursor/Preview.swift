@@ -137,16 +137,20 @@ enum Preview {
         var low = Physique(), high = Physique()
         for f in Physique.fields { low[keyPath: f.path] = f.range.lowerBound; high[keyPath: f.path] = f.range.upperBound }
         rows = [("標準", Physique())] + rows + [("全部最小", low), ("全部最大", high)]
-        let c0 = AnimContext(), front = Float(-0.72) * .pi, side = Float.pi
-        var walk = c0; walk.moving = 1; walk.gait = 0.3; var run = c0; run.moving = 1; run.run = 1; run.gait = 0.05
-        var press = c0; press.press = 1; var spin = c0; spin.spin = 5.6
-        let poses: [(Pose, Float)] = [(Anim.stand(c0), front), (Anim.stand(c0), side), (Anim.stand(c0), .pi / 2), (Anim.move(walk), side), (Anim.move(run), side), (Anim.paw(press, t: 0.2, left: true), front),
-                                      (Anim.both(c0, t: 0.5), -.pi / 2), (Anim.sit(c0), front), (Anim.groom(c0, t: 1), front), (Anim.sleep(c0), front), (Anim.roll(spin), front), (Anim.dizzy(c0, t: 1.4), front)]
-        let cell = 210, c = context(cell * poses.count + 120, cell * rows.count, CGColor(gray: 0.91, alpha: 1))
+        let front = Float(-0.72) * .pi, side = Float.pi
+        // Fork: walk/run stride follows each row's leg length (AnimContext.leg)
+        func poses(_ leg: Float) -> [(Pose, Float)] {
+            var c0 = AnimContext(); c0.leg = leg
+            var walk = c0; walk.moving = 1; walk.gait = 0.3; var run = c0; run.moving = 1; run.run = 1; run.gait = 0.05
+            var press = c0; press.press = 1; var spin = c0; spin.spin = 5.6
+            return [(Anim.stand(c0), front), (Anim.stand(c0), side), (Anim.stand(c0), .pi / 2), (Anim.move(walk), side), (Anim.move(run), side), (Anim.paw(press, t: 0.2, left: true), front),
+                    (Anim.both(c0, t: 0.5), -.pi / 2), (Anim.sit(c0), front), (Anim.groom(c0, t: 1), front), (Anim.sleep(c0), front), (Anim.roll(spin), front), (Anim.dizzy(c0, t: 1.4), front)]
+        }
+        let cell = 210, c = context(cell * 12 + 120, cell * rows.count, CGColor(gray: 0.91, alpha: 1))
         for (j, row) in rows.enumerated() {
             let y = CGFloat((rows.count - 1 - j) * cell); var k = coat; k.physique = row.1
             label(row.0, c, 8, y + CGFloat(cell / 2), size: 15)
-            for (i, q) in poses.enumerated() {
+            for (i, q) in poses(row.1.leg).enumerated() {
                 guard let im = cat(r, k, q.0, yaw: q.1, cell: cell, scale: 1.5) else { continue }
                 c.draw(im, in: CGRect(x: 120 + i * cell, y: Int(y), width: cell, height: cell))
             }
