@@ -41,6 +41,18 @@ enum Anim {
         return min(1, sqrt(leg * sqrt(leg))) // leg^0.75
     }
 
+    /// Fork: walk stride/lift scale by leg. Scaling by leg itself (0.5 at
+    /// the chibi physique) kept IK reach at 0.86 of the leg segments but
+    /// the step vanished under the fat body -- a rendered gait cycle
+    /// (render_walk_gif.py) showed the paws barely reading. sqrt(leg)
+    /// restores the standard cat's reach ratio (0.94 vs 0.937, measured
+    /// over 4000 gait phases, sim_walk_stride.py) with a 41% longer
+    /// stride. Long legs keep scaling by leg; leg = 1 is unchanged.
+    /// Brain's gait cycle must use this same scale or the feet slide.
+    static func gaitScale(_ leg: Float) -> Float {
+        max(leg, min(1, sqrt(max(leg, 0.01))))
+    }
+
     static func stand(_ c: AnimContext) -> Pose {
         var p = Pose()
         let br = sin(c.time * 2.2)
@@ -72,16 +84,24 @@ enum Anim {
 
     private static func walk(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
+        let gs = gaitScale(c.leg)
         func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.125 * c.leg, lift: 0.085 * c.leg, stance: 0.6)
+            let (x, z) = foot(c.gait + off, stride: 0.125 * gs, lift: 0.085 * gs, stance: 0.6)
             return base + V3(x, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawFL = step(s.pawFL, 0.25)
         p.pawHR = step(s.pawHR, 0.5); p.pawFR = step(s.pawFR, 0.75)
         let a = c.gait * tau
-        p.hip += V3(0, sin(a) * 0.012, cos(a * 2) * 0.010)
-        p.chest += V3(0, -sin(a) * 0.012, cos(a * 2 + 1.2) * 0.010)
-        p.head += V3(cos(a * 2) * 0.008, -sin(a) * 0.006, cos(a * 2 + 1.6) * 0.012 - 0.01)
+        // Fork: stub legs waddle. The sway/bob below were authored for the
+        // standard skeleton and disappear under the chibi body, so amplify
+        // them and add a whole-body roll, all scaled by (1 - leg): at
+        // leg 0.5 roll is +-0.055 rad (paw ground shift ~0.006, far under
+        // the toe radius) and leg = 1 keeps the original numbers exactly.
+        let stub = max(0, 1 - c.leg), sway = 1 + 1.2 * stub, bob = 1 + 1.6 * stub
+        p.roll = 0.11 * stub * sin(a)
+        p.hip += V3(0, sin(a) * 0.012 * sway, cos(a * 2) * 0.010 * bob)
+        p.chest += V3(0, -sin(a) * 0.012 * sway, cos(a * 2 + 1.2) * 0.010 * bob)
+        p.head += V3(cos(a * 2) * 0.008 * bob, -sin(a) * 0.006 * sway, cos(a * 2 + 1.6) * 0.012 * bob - 0.01)
         p.tailPitch = 0.95; p.tailCurl = 0.09 + sin(a) * 0.03
         p.tailYaw = sin(a) * 0.16; p.tailYawCurl = sin(a - 0.9) * 0.07
         return p
