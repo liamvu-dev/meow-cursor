@@ -1,5 +1,5 @@
 #!/bin/bash
-# 行為檢查（不會啟動 app、不會動到滑鼠）。用法：scripts/check.sh [體型 …]，預設 std max min
+# 行為檢查（不會啟動 app、不會動到滑鼠）。用法：scripts/check.sh [體型 …]，預設 chibi std max min
 # 每種體型都用兩種大小跑：58 偏小，91 接近預設的 87。只想跑一種：SIZES=58 scripts/check.sh std
 # 已知沒過的項目，後面會標「已知」：
 #   cover 忙：垂直往上移動後馬上忙碌，貓轉身途中擋住點擊點一瞬間
@@ -31,7 +31,7 @@ ng() { # 檔案 說明
 }
 echo "[毛色] $(grep -c '^OK' "$out/coat.txt") 項通過"; ng "$out/coat.txt" coat
 
-shapes=("$@"); [ $# -eq 0 ] && shapes=(std max min)
+shapes=("$@"); [ $# -eq 0 ] && shapes=(chibi std max min)
 # cover 點擊點有沒有被貓擋住、touch 手碰不碰得到、edge 有沒有超出畫布、slip 滑步、ground 手腳有沒有陷進地面、drag 毛線球、wild 極端輸入
 # false 正常移動會不會誤判成晃動、human 不規則的晃動、react 點擊能不能打斷與特效收尾
 items=(cover touch edge slip drag wild ground false human react)
