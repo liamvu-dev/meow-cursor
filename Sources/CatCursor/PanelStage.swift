@@ -48,6 +48,7 @@ final class PanelArt {
             // 身體、腳、尾巴縮成一小點藏進頭裡（點之間要有距離，shader 才算得出方向）
             let h = V3(g.uniforms[9].x, g.uniforms[9].y, g.uniforms[9].z)
             for i in Array(6...8) + Array(14..<34) { g.uniforms[i] = V4(h + V3(-0.05, 0, Float(i % 3) * 0.01), 0.03) }
+            for i in 55..<59 { g.uniforms[i] = V4(h, 10) }   // 腿外接球跟著藏起來的腿走，不然會誤跳過
             noShadow(&g)
             return r.image(g, coat: coat, size: px)
         }

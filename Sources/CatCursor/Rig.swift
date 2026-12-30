@@ -8,7 +8,7 @@ struct Rig {
     static let canvasCenter = V2(0, 0.58)
     static let canvasSpan: Float = 2.5
 
-    var uniforms = [V4](repeating: .zero, count: 56)
+    var uniforms = [V4](repeating: .zero, count: 60)
     /// 頭頂在螢幕上的位置（相對腳底，單位）
     private(set) var headScreen = V2(0, 0)
 
@@ -36,7 +36,7 @@ struct Rig {
         var m: Float = 0
         for i in 1..<min(uniforms.count, o.uniforms.count) {
             // 方向要乘上半徑才是距離：頭、項圈、鈴鐺
-            let k: Float = 10...12 ~= i ? 0.36 : i == 57 ? 0.2 : i == 59 ? 0.06 : 1
+            let k: Float = 10...12 ~= i ? 0.36 : i == 61 ? 0.2 : i == 63 ? 0.06 : 1
             m = max(m, simd_reduce_max(abs(uniforms[i] - o.uniforms[i]) * V4(k, k, k, 1)))
         }
         return m
@@ -117,6 +117,20 @@ struct Rig {
             u[14 + i * 3] = V4(s, (front ? 0.060 : 0.086) * TH)
             u[15 + i * 3] = V4(k, (front ? 0.045 : 0.054) * TH)
             u[16 + i * 3] = V4(paws[i], 0.041 * TH)
+        }
+        // Leg bounding spheres (centre u[55+i].xyz, radius u[55+i].w) so
+        // Shader/CoatSkin can skip a leg's 2 capsules + toe when it cannot
+        // affect the smin result. Radius covers the 3 leg points plus the
+        // thickest leg radius, and the toe ellipsoid (x scaled 0.88 in the
+        // shader, so its radius counts /0.88); see sim_leg_bound.py.
+        for i in 0..<4 {
+            func at(_ j: Int) -> V3 { V3(u[j].x, u[j].y, u[j].z) }
+            let o = 14 + i * 3, m = (at(o) + at(o + 2)) * 0.5
+            let toe = at(o + 2) + V3(0.022, 0, -0.002) * TH
+            let r = max(max(simd_length(at(o) - m), simd_length(at(o + 1) - m), simd_length(at(o + 2) - m))
+                        + max(u[o].w, u[o + 1].w, u[o + 2].w),
+                        simd_length(toe - m) + 0.050 * TH / 0.88)
+            u[55 + i] = V4(m, r)
         }
 
         // ---- 尾巴 ----
@@ -236,7 +250,7 @@ enum Collar {
         if has, flat > 0 {
             let a = flat * Collar.slide * max(-1, min(1, simd_dot(viewer, side) * 3)); d = front * cos(a) + side * sin(a); b = hang(d)
         }
-        u[55] = V4(color, has ? 2 : 1)
+        u[59] = V4(color, has ? 2 : 1)
         // 開口轉向看的人一點，從哪一邊都看得到
         u += [V4(head, far), V4(neck, w), V4(b, r), V4(simd_normalize(d + viewer * 0.9), t), V4(mid, reach + t + w), V4(gold ?? color, 0)]
     }

@@ -58,7 +58,11 @@ struct CoatSkin {
     private func distance(_ p: V3) -> Float {
         let far = simd_length(p - V3(0.03, 0, 0.38)) - u[52].z; if far > 0.25 { return far }
         let torso = spine(p); var body = torso
-        for i in 0..<4 { body = min(body, Self.smin(torso, leg(p, i), 0.05)) }
+        for i in 0..<4 {
+            // 跟 Shader 的 mapD 一致：腿外接球（中心 u[55+i]、半徑 u[55+i].w）夠遠就跳過這條腿
+            let dm = simd_length(p - at(55 + i)), lb: Float = dm > u[55 + i].w ? 0.88 * (dm - u[55 + i].w) - 0.0125 : -1e9
+            if Self.smin(torso, lb, 0.05) < body { body = min(body, Self.smin(torso, leg(p, i), 0.05)) }
+        }
         // 跟 Shader 的 mapD 一致：尾巴外接球（中心 u[29]、半徑 u[53].w）夠遠就跳過 7 節膠囊
         let tailLB = simd_length(p - at(29)) - u[53].w
         if Self.smin(torso, tailLB, 0.035) < body { body = min(body, Self.smin(torso, tail(p).d, 0.035)) }

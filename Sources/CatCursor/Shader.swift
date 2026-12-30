@@ -28,14 +28,16 @@ using namespace metal;
 #define U_BODY 52
 #define U_BODY2 53
 #define U_EYER 54
+// 腿的外接球（中心+半徑，Rig 算的），mapD 跳過碰不到的腿用
+#define U_LEGB 55
 // 項圈（Rig 的 Collar）。沒戴的貓只有第一個，而且是 0，後面幾個不能讀
-#define U_COLLAR 55
-#define U_BAND 56
-#define U_BANDN 57
-#define U_BELL 58
-#define U_BELLF 59
-#define U_BANDC 60
-#define U_BELLC 61
+#define U_COLLAR 59
+#define U_BAND 60
+#define U_BANDN 61
+#define U_BELL 62
+#define U_BELLF 63
+#define U_BANDC 64
+#define U_BELLC 65
 #define TAILN 8
 
 typedef constant float4* U;
@@ -82,6 +84,14 @@ float dLeg(float3 p, U u, int i, thread float& uu) {
     uu = a < b ? h1 * 0.5 : 0.5 + h2 * 0.45;
     if (c < min(a, b)) uu = 1.0;
     return smin(smin(a, b, 0.03), c, 0.02);
+}
+// Lower bound on dLeg from the leg's bounding sphere (Rig, U_LEGB+i):
+// outside the sphere, 0.88*(dist-radius) undercuts both capsules and the
+// toe ellipsoid (x scaled 0.88), minus the smin swell 0.03/4+0.02/4.
+// Inside the sphere it is -inf, so callers never skip there.
+float legLB(float3 p, U u, int i) {
+    float4 b = u[U_LEGB + i]; float d = length(p - b.xyz);
+    return d > b.w ? 0.88 * (d - b.w) - 0.0125 : -1e9;
 }
 float dTail(float3 p, U u, thread float& uu) {
     float m = 1e9; uu = 0;
@@ -133,7 +143,11 @@ constant float FAR = 1e3;
 /// 只算 mask 裡的部位，其他當作很遠
 float mapD(float3 p, U u, uint mask) {
     float t, torso = mask & M_TORSO ? dSpine(p, u, t) : FAR, body = torso;
-    for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) body = min(body, smin(torso, dLeg(p, u, i, t), 0.05));
+    for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) {
+        // legLB <= dLeg and smin is monotone: if even the bound cannot
+        // beat body, the leg's 2 capsules + toe cannot change the result.
+        if (smin(torso, legLB(p, u, int(i)), 0.05) < body) body = min(body, smin(torso, dLeg(p, u, i, t), 0.05));
+    }
     float under = body;
     if (mask & M_TAIL) {
         // Tail bounding sphere (centre u[U_TAIL+3], radius U_BODY2.w from
@@ -274,7 +288,7 @@ float3 face(float3 c, float3 q, U u, float px) {
 float3 collar(float3 c, float3 p, U u, float px, float torso, uint mask) {
     // 光線停在離表面一點點的地方，所以 0.003 以內都算碰到
     float body = torso, aa = max(px, 0.002);
-    for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) { float t; body = min(body, smin(torso, dLeg(p, u, i, t), 0.05)); }
+    for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) { float t; if (smin(torso, legLB(p, u, int(i)), 0.05) < body) body = min(body, smin(torso, dLeg(p, u, i, t), 0.05)); }
     float band = dBand(p, u, dUnder(torso, body)) - 0.003, bell = dBell(p, u) - 0.003;
     float3 col = u[U_COLLAR].rgb;
     // 上下兩邊壓深一點，才看得出是一條有厚度的帶子
@@ -314,7 +328,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
     }
 
     float bl = 1e9, bu = 0; int bi = 0;
-    for (int i = 0; i < 4; i++) if (mask & (M_LEG << i)) { float t, d = dLeg(p, u, i, t); if (d < bl) { bl = d; bu = t; bi = i; } }
+    for (int i = 0; i < 4; i++) if (mask & (M_LEG << i)) { if (legLB(p, u, i) >= bl) continue; float t, d = dLeg(p, u, i, t); if (d < bl) { bl = d; bu = t; bi = i; } }
     if (bl < dT + 0.02) {
         int o = U_LEG + bi * 3; bool lower = bu > 0.5;
         float3 s = u[o + (lower ? 1 : 0)].xyz, k = u[o + (lower ? 2 : 1)].xyz, d = normalize(k - s), q = p - s;

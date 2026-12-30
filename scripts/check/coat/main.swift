@@ -40,7 +40,7 @@ ok(r.cachedCoats <= 4, "畫過 \(CoatTemplates.all.count + base.count + 1) 隻�
 var worn = t; worn.id = "worn"; worn.collar = "#E2483D"; worn.bell = true
 func bones(_ p: Pose, _ yaw: Float, _ c: Coat) -> [V4] { Rig(pose: p, yaw: yaw, coat: c, pixels: V2(1, 1), unitsPerPixel: 1, ink: 0, border: 0, time: 0).uniforms }
 let plain = String(decoding: try! CatFile.data(t), as: UTF8.self), kept = try! CatFile.data(worn), back = try! CatFile.read(kept, named: "x")
-ok(bones(Pose(), 0, t).count == 56 && !plain.contains("collar") && !plain.contains("bell"), "沒戴項圈的貓，骨架和檔案都跟以前一樣")
+ok(bones(Pose(), 0, t).count == 60 && !plain.contains("collar") && !plain.contains("bell"), "沒戴項圈的貓，骨架和檔案都跟以前一樣")
 ok(back.collar == worn.collar && back.bell == true && shot(back) == shot(worn), "戴項圈的貓，匯出再匯入都還在")
 ok((try? CatFile.read(Data(String(decoding: kept, as: UTF8.self).replacingOccurrences(of: "#E2483D", with: "red").utf8), named: "x")) == nil, "項圈的顏色寫錯，不收")
 var bare = worn; bare.bell = nil; ok(shot(t) != shot(bare) && shot(bare) != shot(worn), "項圈、鈴鐺都看得到")
@@ -53,12 +53,12 @@ for k in 0..<7 {
         f.time += 1 / 60; if i > 80 { f.pointer.x += 4 }; let o = brain.update(f), u = bones(o.pose, o.yaw, worn); frames += 1
         if u.contains(where: { !($0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite) }) { broken += 1; continue }
         // 睡著時沒有鈴鐺、滾成球時沒有項圈，其他時候都要有
-        let hung = u[55].w > 1.5; if o.pose.girth > 0.05 ? u.count != 56 : o.pose.girth > 0.0171 ? hung || u.count == 56 : o.pose.girth < 0.0129 && !hung { odd += 1 }
+        let hung = u[59].w > 1.5; if o.pose.girth > 0.05 ? u.count != 60 : o.pose.girth > 0.0171 ? hung || u.count == 60 : o.pose.girth < 0.0129 && !hung { odd += 1 }
         if !hung { old = nil; continue }
-        if abs(o.pose.roll) + abs(o.pose.pitch) < 0.01 { deep = min(deep, u[58].z + o.pose.lift - u[58].w) }
+        if abs(o.pose.roll) + abs(o.pose.pitch) < 0.01 { deep = min(deep, u[62].z + o.pose.lift - u[62].w) }
         if let w = old {   // 比胸口和頭多動了多少
             func d(_ n: Int) -> Float { simd_length(V3(u[n].x - w[n].x, u[n].y - w[n].y, u[n].z - w[n].z)) }
-            let j = d(58) - 2 * max(d(8), d(9)); if j > jump { jump = j; at = "\(m) 第 \(i) 格 體型 \(k)" }
+            let j = d(62) - 2 * max(d(8), d(9)); if j > jump { jump = j; at = "\(m) 第 \(i) 格 體型 \(k)" }
         }
         old = u
     } }
