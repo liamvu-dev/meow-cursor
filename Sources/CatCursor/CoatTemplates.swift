@@ -111,7 +111,7 @@ enum CoatTemplates {
     /// white 是預設打開的白色部位；offer 是面板會列出來的，本來就是白底的貓只列按了有差別的
     private static func make(_ id: String, _ name: String, _ colors: [String: String], eye: String, nose: String, ear: String, yarn: String, _ shapes: [S], white: [String] = [], offer: [String] = whites) -> Coat {
         var c = colors; c["base"] = c["base"] ?? "#FBF8F4"; c["main"] = c["main"] ?? c["base"]
-        return Coat(id: id, name: name, colors: c, eye: eye, nose: nose, earInner: ear, yarn: yarn, shapes: shapes + (shapes.isEmpty ? [] : whiteParts.filter { offer.contains($0.group ?? "") }), hidden: shapes.isEmpty ? nil : offer.filter { !white.contains($0) })
+        return Coat(id: id, name: name, colors: c, eye: eye, nose: nose, earInner: ear, yarn: yarn, shapes: shapes + (shapes.isEmpty ? [] : whiteParts.filter { offer.contains($0.group ?? "") }), physique: .chibi, hidden: shapes.isEmpty ? nil : offer.filter { !white.contains($0) })
     }
     static let all: [Coat] = [
         make("white", "白貓", [:], eye: "#6FA6D2", nose: "#E99A9C", ear: "#F0B9B4", yarn: "#F2A65A", []),

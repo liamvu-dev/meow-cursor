@@ -31,6 +31,19 @@ struct Physique: Codable, Equatable {
     ]
     static let fields = groups.flatMap(\.fields)
 
+    /// Fork default proportions (docs/fork-chibi-spec.md, step A): rounder,
+    /// big-headed, short-legged. Every value sits inside the slider ranges
+    /// above, so saved cats and .meowcat files need no format change.
+    /// Templates carry this as their home physique; cats saved earlier keep
+    /// whatever physique they already have.
+    static let chibi: Physique = {
+        var p = Physique()
+        p.head = 1.22; p.eye = 1.18; p.ear = 0.92; p.earSpread = 1.05
+        p.neck = 0.92; p.length = 0.88; p.girth = 1.18
+        p.leg = 0.82; p.legThick = 1.25; p.tail = 0.85; p.tailThick = 1.35
+        return p
+    }()
+
     init() {}
     /// 少寫的欄位用 1，超出範圍或壞掉的值拉回來
     init(from d: Decoder) throws {

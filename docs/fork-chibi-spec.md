@@ -59,7 +59,14 @@ Silhouette targets at stand, before squash-and-stretch:
 - Tail shorter and thicker, tip radius ≥ 0.045
 - Ears slightly smaller relative to head, tips a touch wider apart
 
-### Step A — preset first (no shader change, reversible)
+### Step A — preset first (no shader change, reversible) — DONE 2026-12-30
+
+Implemented as `Physique.chibi`, set as the home physique of all 13
+`CoatTemplates` (the release built-ins; the starter cat is the calico
+template) and of the dev cats `cats/juzi.json` / `cats/momo.json`.
+New cats made from a template inherit it; cats saved earlier keep
+their saved physique, and imported `.meowcat` files are untouched.
+Not yet visually verified on a real Mac.
 
 Ship as a named physique preset + apply to built-in cats only; user
 cats keep their saved physique. All values inside current slider
