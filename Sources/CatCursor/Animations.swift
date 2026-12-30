@@ -120,8 +120,19 @@ enum Anim {
         p.hip += V3(-0.03 * ext - 0.02, 0, 0.035 * sin(a + 2.2) - 0.03)
         p.chest += V3(0.05 * ext + 0.02, 0, 0.035 * sin(a - 0.9) - 0.04)
         p.head += V3(0.05 * ext + 0.07, 0, 0.025 * sin(a - 1.4) - 0.10)
-        p.arch = -0.05 * ext
-        p.lift = max(0, sin(a + 1.2)) * 0.05
+        // Fork: stub legs bound instead of striding longer. Run stride
+        // stays scaled by leg: at leg 0.5 the IK reach ratio is already
+        // 1.081 vs the standard cat's 1.065, and sqrt(leg) stride would
+        // stretch it to 1.279 (sim_run_stride.py, 4000 gait phases).
+        // So the airborne phase carries the run instead -- spine arch
+        // and whole-body lift amplified by (1 - leg): at leg 0.5 arch
+        // x1.4, lift x1.45 (max 0.073). Arch only moves the spine
+        // midpoint and lift shifts the whole cat (Rig accounts for it
+        // in the elbow ground clamp), so paw targets, IK reach and
+        // Brain's gait cycle are untouched. leg >= 1 is unchanged.
+        let stub = max(0, 1 - c.leg)
+        p.arch = -0.05 * ext * (1 + 0.8 * stub)
+        p.lift = max(0, sin(a + 1.2)) * 0.05 * (1 + 0.9 * stub)
         p.earBack = 0.55
         p.tailPitch = 0.25 + sin(a) * 0.12; p.tailCurl = 0.03 - sin(a + 0.6) * 0.05
         p.tailYaw = 0; p.tailYawCurl = 0
