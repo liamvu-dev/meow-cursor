@@ -156,3 +156,27 @@ Iteration log (Python SDF port, sheets checked by eye each round):
 Not yet verified on a real Mac (Linux dev machine, no Swift/Metal):
 build, in-app form at cursor size, screenshot/fullscreen/text-cursor
 behaviour, CPU/battery.
+
+## Click-point clearance audit (2026-12-31)
+
+`Brain.room` compensates head/neck/ear/leg only; girth, length,
+legThick and tailThick are ignored, so the fat chibi torso (radius
++0.10 vs standard) could in principle creep over the click point.
+Checked by porting the Rig stand/rest fit + Shader SDF to Python and
+taking min `mapD` along the camera ray through the click point
+(`Brain.offset` + `room` + per-mode `backOff`), yaw swept every 5°.
+Clearance must stay above the sticker border (0.6+2.6)/58 = 0.055
+units at scale 58 (the check harness's alpha > 0.6 cover test).
+
+Worst clearance by pose (chibi): stand 0.096 @ yaw 50° (skull),
+sit 0.128, lie 0.101, sleep 0.101, stretch 0.162 — all clear, and
+the torso is never the nearest part (skull/ear/leg dominate).
+Single-field slider extremes at stand also clear: worst is
+head = 0.8 at 0.066 (ear, back yaw); girth = 1.95 alone leaves the
+worst clearance unchanged at 0.078. All-max 0.142, all-min 0.151.
+
+Conclusion: no girth term in `room`. Adding one would only stand
+the cat farther from the click point and lengthen the pinned-paw
+reach for no cover benefit. Re-check if the skull/ear form or the
+offset table changes; the Mac harness (`scripts/check.sh chibi`)
+remains the ground truth for cover.
