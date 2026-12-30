@@ -1,0 +1,113 @@
+# Chibi redraw spec v1 (fork)
+
+Goal: rounder, big-headed, big-eyed cat with lively cursor motion.
+All numbers below are this fork's own; no third-party artwork, frames, or
+animation code is copied. Units: 1 ≈ standing height, ground z = 0,
++x forward, +y left (`Pose.swift`).
+
+## Current form (mapped 2026-12-30)
+
+Standing pose (`Animations.stand`): hip (-0.25, 0, 0.385),
+chest (0.15, 0, 0.40), head (0.31, 0, 0.66),
+front paws (0.18, ±0.075, 0.045), hind paws (-0.27, ±0.085, 0.045).
+Nose-to-rump ≈ 0.90 long vs ≈ 0.97 tall incl. ear tips — a long,
+adult-proportioned cat.
+
+| Part | Where | Current size |
+|---|---|---|
+| Spine capsules (hip/mid/chest radius) | `Rig.swift:93` | 0.120 / 0.114 / 0.118 × girth |
+| Head uniform radius | `Rig.swift:101` | 0.196 × head scale |
+| Skull SDF | `Shader.swift:94` `dSkull` | ellipsoid r 0.188 scaled (1.04, 0.95, 1.06), cheek spheres r 0.104 at (0.060, ±0.066, -0.055), muzzle r 0.058 at (0.166, ±0.022, -0.070) — wedge face, protruding muzzle |
+| Eyes | `Shader.swift:222` | centers y ±0.092, z 0.012; radii (0.054, 0.062) × eye scale; pupil (0.034, 0.043) |
+| Nose / mouth | `Shader.swift` `face()` | z -0.048 / -0.062 (head-local) |
+| Ears | `Rig.swift:150`, `Shader.swift:102` | tip (-0.020, ±0.206, 0.314) head-local; two-triangle cup, thickness 0.028, cup depth 0.040 |
+| Legs | `Rig.swift` leg IK | 2 segments: front 0.18+0.18, hind 0.19+0.19 × leg scale; radii shoulder 0.060/0.086, knee 0.045/0.054, paw 0.041, toe r 0.050 offset +0.022 x |
+| Tail | `Rig.swift:123` | 8 points, segment 0.088 × tail scale, radius 0.046 → 0.034 |
+| Camera / canvas | `Rig.swift` | pitch 27°, canvas span 2.5, center (0, 0.58) |
+
+`Physique.swift` already scales every part per cat (1 = standard):
+head 0.8–1.3, eye 0.75–1.2, ear 0.6–1.4, earSpread 0.6–1.2,
+neck 0.85–1.35, length 0.8–1.3, girth 0.8–1.5, leg 0.7–1.3,
+legThick 0.75–1.4, tail 0.4–1.3, tailThick 0.7–1.6.
+Built-in cats (`cats/juzi.json`, `cats/momo.json`) carry no `physique`,
+so they render at all-1 defaults.
+
+Key structural facts that shape the redraw:
+
+- Head markings use spherical UV (direction from head center,
+  `Shader.swift` `material()`), so reshaping `dSkull` does **not**
+  break coat textures or `.meowcat` files. Same for torso/leg/tail
+  capsule UVs as long as part topology stays.
+- Front paws can be pinned to the click point (`Pose.pin`); body
+  length changes extend backward from the chest (`Rig.swift`), so a
+  shorter body must not move the chest/paw anchor.
+- Tile culling assumes skull fits in radius 0.29 × head scale
+  (`Shader.swift:169`) and head bound `max(0.46H, earTip + 0.09)`
+  (`Rig.swift` u[53]); widening the skull must update both.
+- `Rig.shift()` weights head-direction uniforms by 0.36 for the
+  redraw-skip optimization; bigger head ⇒ revisit if frames get
+  skipped while the face moves.
+
+## Target proportions (v1)
+
+Silhouette targets at stand, before squash-and-stretch:
+
+- Head width ≈ 0.48 (≈ 50% of total height incl. ears, up from ≈ 0.40)
+- Body (hip–chest) ≈ 0.35 long, chest height ≈ 0.34 (shorter, lower)
+- Eyes: diameter ≈ 30% of head width each, set lower and wider
+- Legs short and thick; paws oversized, toe pad readable at cursor size
+- Tail shorter and thicker, tip radius ≥ 0.045
+- Ears slightly smaller relative to head, tips a touch wider apart
+
+### Step A — preset first (no shader change, reversible)
+
+Ship as a named physique preset + apply to built-in cats only; user
+cats keep their saved physique. All values inside current slider
+ranges, so no format change:
+
+```json
+{ "head": 1.22, "eye": 1.18, "ear": 0.92, "earSpread": 1.05,
+  "neck": 0.92, "length": 0.88, "girth": 1.18,
+  "leg": 0.82, "legThick": 1.25, "tail": 0.85, "tailThick": 1.35 }
+```
+
+Sanity (hand-computed from `Rig.swift` rise/length rules, stand pose):
+chest z 0.40 → ≈ 0.339, hip x -0.25 → -0.202, hip z → ≈ 0.327.
+Front leg reach 0.36 × 0.82 = 0.295 vs shoulder→paw ≈ 0.244 (bent,
+not locked); hind reach 0.38 × 0.82 = 0.312 vs ≈ 0.242. Head center
+z ≈ 0.64 after neck/head offsets; ear tips ≈ 1.0, inside canvas
+(span 2.5, center 0.58). Needs visual check on a real Mac.
+
+### Step B — skull/face reshape (own form)
+
+In `dSkull` (head-local, before head scale):
+
+- Main ellipsoid: r 0.188 → 0.192, scale (1.04, 0.95, 1.06) →
+  (1.02, 0.90, 1.08): wider cheeks, flatter top-to-chin.
+- Cheek spheres: center (0.060, ±0.066, -0.055) → (0.055, ±0.078, -0.062),
+  r 0.104 → 0.110, smin k 0.07 → 0.085 (rounder, less wedge).
+- Muzzle: center x 0.166 → 0.148, r 0.058 → 0.052 (shorter snout,
+  face reads front-on at small size).
+- Eyes: centers y ±0.092 → ±0.098, z 0.012 → 0.000;
+  radii (0.054, 0.062) → (0.058, 0.068); pupil (0.034, 0.043) →
+  (0.037, 0.047); highlight r 0.0125 → 0.014.
+- Nose z -0.048 → -0.052, mouth z -0.062 → -0.068 (keep spacing
+  after muzzle shrink).
+- Update tile skull radius 0.29H → 0.31H (`Shader.swift:169`) and
+  re-check u[53] head bound.
+
+### Step C — motion retune (after A+B look right)
+
+- Walk/run: shorter stride, higher step frequency, more vertical bob;
+  bound keeps front-paw pin exact on click.
+- Squash-and-stretch via existing `girth`/arch channels first; add a
+  dedicated squash channel only if `Pose` blending fights it.
+- Sit/lie/sleep: head rests lower relative to chest; check collar
+  slide and bell hang with neck 0.92.
+
+## Open decisions (owner)
+
+- `.meowcat` compatibility: preset approach above needs no format
+  change; a v2 format only if new channels (squash) get saved.
+- Mac-only first + PhotoCoat frozen: assumed yes in this spec;
+  PhotoCoat fit targets the old skull and will need re-fit after B.
