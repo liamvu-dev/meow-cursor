@@ -141,7 +141,14 @@ float mapD(float3 p, U u, uint mask) {
     float hb = length(p - u[U_HEAD].xyz) - u[U_BODY2].x;
     if (hb > body) return body;
     float head = mask & M_SKULL ? dSkull(toHead(p, u)) * u[U_BODY].x : FAR, ear = FAR;
-    for (uint i = 0; i < 2; i++) if (mask & (M_EAR << i)) ear = min(ear, dEar(p, u, i));
+    for (uint i = 0; i < 2; i++) if (mask & (M_EAR << i)) {
+        // Bounding sphere (radius in the first ear point's w, from Rig):
+        // lb <= dEar, and past these thresholds the ear cannot change the
+        // smin result below, so skip the two triangle distances.
+        int o = U_EAR + int(i) * 3;
+        float lb = length(p - (u[o].xyz + u[o + 1].xyz + u[o + 2].xyz) / 3.0) - u[o].w;
+        if (lb < head + 0.03 && (head < body + 0.02 || lb < body + 0.02)) ear = min(ear, dEar(p, u, i));
+    }
     return smin(body, smin(head, ear, 0.03), 0.012);
 }
 

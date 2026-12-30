@@ -61,7 +61,14 @@ struct CoatSkin {
         for i in 0..<4 { body = min(body, Self.smin(torso, leg(p, i), 0.05)) }
         body = min(body, Self.smin(torso, tail(p).d, 0.035))
         let near = simd_length(p - at(9)) - u[53].x; if near > body { return body }
-        return Self.smin(body, Self.smin(skull(p), min(ear(p, 0), ear(p, 1)), 0.03), 0.012)
+        // 跟 Shader 的 mapD 一致：耳朵外接球（半徑在 Rig 寫進第一個耳點的 w）夠遠就跳過三角形距離
+        let head = skull(p); var earD: Float = 1e9
+        for s in 0..<2 {
+            let o = 46 + s * 3
+            let lb = simd_length(p - (at(o) + at(o + 1) + at(o + 2)) / 3) - u[o].w
+            if lb < head + 0.03 && (head < body + 0.02 || lb < body + 0.02) { earD = min(earD, ear(p, s)) }
+        }
+        return Self.smin(body, Self.smin(head, earD, 0.03), 0.012)
     }
 
     /// 畫面上的一點打到貓身上的哪裡；s 是離畫面中心多遠（單位，y 往上）。沒打到是 nil

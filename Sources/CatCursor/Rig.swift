@@ -155,6 +155,18 @@ struct Rig {
                 u[46 + s * 3 + j] = V4(headPt(w.x, w.y * k, w.z), 0); tipReach = max(tipReach, simd_length(w) * H)
             }
         }
+        // Ear bounding-sphere radius (centre = centroid of the 3 ear points),
+        // kept in the first ear point's w so Shader/CoatSkin can skip the
+        // crossed-triangle SDF when the ear cannot affect the result.
+        // Covers both triangles plus thickness/smin swell (0.033 + 0.009).
+        for s in 0..<2 {
+            func at(_ i: Int) -> V3 { V3(u[i].x, u[i].y, u[i].z) }
+            let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3), M = (A + B) * 0.5
+            let axis = B - A, flat = V3(-axis.y, axis.x, 0), fl = simd_length(flat)
+            let perp = fl > 1e-6 ? flat / fl * simd_length(axis) * 0.38 : V3(0, 0, 0)
+            let m = (A + B + T) / 3
+            u[46 + s * 3].w = [A, B, T, M + perp, M - perp].map { simd_length($0 - m) }.max()! + 0.042
+        }
         // ---- 給 shader 的體型：頭與眼睛倍率、整隻與頭的外接球（光線行進提早跳過用）、耳朵與脖子倍率 ----
         let far = (Array(26..<34) + [6, 16, 19, 22, 25, 48, 51]).map { simd_length(V3(u[$0].x, u[$0].y, u[$0].z) - V3(0.03, 0, 0.38)) }.max()!
         u[52] = V4(H, b.eye, max(0.95, far + 0.08), TH)
