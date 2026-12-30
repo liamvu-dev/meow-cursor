@@ -165,6 +165,17 @@ enum Anim {
         let hit = rest + (c.target - rest) * k + V3(-0.02, 0, 0.10) * bump(t / 0.09)
         let idle = simd_mix(other, V3(0.20, -side * 0.08, 0.50), V3(repeating: up * k))
         if left { p.pawFL = hit; p.pawFR = idle } else { p.pawFR = hit; p.pawFL = idle }
+        // Fork: standing up to reach a high target, stub hind legs step
+        // under the hip like both() does. Left at the stand position they
+        // measure 1.43x IK reach at leg 0.50 (sim_pin_reach.py, Brain's
+        // real target over a yaw sweep); stepped under, 1.13x. Scaled by
+        // stub length so leg >= 1 keeps the original pose exactly, and
+        // the pinned paw still lands on the click point.
+        let step = up * k * min(1, 2 * max(0, 1 - c.leg))
+        if step > 0 {
+            p.pawHL = simd_mix(p.pawHL, V3(-0.08, 0.10, pawZ), V3(repeating: step))
+            p.pawHR = simd_mix(p.pawHR, V3(-0.08, -0.10, pawZ), V3(repeating: step))
+        }
         p.pin = k
         p.headYaw = side * 0.10 * k; p.headPitch = (0.25 * up - 0.12 * low) * k; p.headRoll = -side * 0.06 * k
         p.tailPitch = lerp(p.tailPitch, 0.25, up * k); p.tailCurl = 0.10 + sin(t * 16) * 0.05
