@@ -53,6 +53,19 @@ enum Anim {
         max(leg, min(1, sqrt(max(leg, 0.01))))
     }
 
+    /// Fork: paw pull-in for the two rest poses whose targets visibly
+    /// outrun stub legs. A rendered sheet of sit/lie/sleep/stretch/dizzy
+    /// at leg 0.50 (render_rest_poses.py) showed the thick leg capsules
+    /// hide the paper IK excess in sit/lie/sleep (hind 1.84/1.57, front
+    /// 1.39), so those grounded paws stay put; stretch front paws (2.08x
+    /// reach) and the dizzy fallen sprawl (1.63x) read as long thin legs.
+    /// Scaling their offset from chest/hip by 1 - 0.5*(1 - leg) brings
+    /// stretch to 1.71x and dizzy to 1.17x (sim_rest_paws.py) while the
+    /// play-bow / fallen silhouette survives. leg >= 1 is unchanged.
+    private static func restPull(_ c: AnimContext) -> Float {
+        1 - 0.5 * max(0, 1 - c.leg)
+    }
+
     static func stand(_ c: AnimContext) -> Pose {
         var p = Pose()
         let br = sin(c.time * 2.2)
@@ -260,7 +273,11 @@ enum Anim {
         var p = s
         p.hip = V3(-0.25, 0, 0.43); p.chest = V3(0.08, 0, 0.20)
         p.head = V3(0.27, 0, 0.36); p.headPitch = 0.22
-        p.pawFL = V3(0.42, 0.085, pawZ); p.pawFR = V3(0.42, -0.085, pawZ)
+        // Fork: front-paw reach pulled toward the chest for stub legs
+        // (horizontal only, paws stay grounded); see restPull.
+        let pf = restPull(c)
+        p.pawFL = V3(0.08 + 0.34 * pf, 0.085 * pf, pawZ)
+        p.pawFR = V3(0.08 + 0.34 * pf, -0.085 * pf, pawZ)
         p.tailPitch = 1.35; p.tailCurl = 0.02
         p.eyeOpen = 0; p.arch = -0.05; p.mouth = 0.55 * bump((t - 0.25) / 0.7)
         return Pose.mix(s, p, smooth(0, 0.28, t) * (1 - smooth(1.05, 1.35, t)))
@@ -333,6 +350,13 @@ enum Anim {
         let near = V3(0.24, 0.10 * c.side, -0.08 + tw), farF = V3(0.18, -0.08 * c.side, -0.06 - tw)
         f.pawFL = c.side > 0 ? near : farF; f.pawFR = c.side > 0 ? farF : near
         f.pawHL = V3(-0.16, 0.11, -0.10 - tw); f.pawHR = V3(-0.20, -0.11, -0.08 + tw)
+        // Fork: fallen sprawl pulled toward chest/hip for stub legs
+        // (full 3D, paws are in the air); see restPull.
+        let pf = restPull(c)
+        f.pawFL = f.chest + (f.pawFL - f.chest) * pf
+        f.pawFR = f.chest + (f.pawFR - f.chest) * pf
+        f.pawHL = f.hip + (f.pawHL - f.hip) * pf
+        f.pawHR = f.hip + (f.pawHR - f.hip) * pf
         f.roll = 1.95 * c.side; f.lift = -0.05
         f.tailPitch = 0.1; f.tailCurl = 0; f.tailYaw = 0.35 * c.side; f.tailYawCurl = (0.12 + sin(t * 6) * 0.05) * c.side
         f.mouth = 0.25
