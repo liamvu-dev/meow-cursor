@@ -220,12 +220,8 @@ final class Desktop: NSObject {
     private func gather(_ i: inout InputFrame) -> Bool {
         i.pointer = readPointer()
         let held = NSEvent.pressedMouseButtons
-        var down = [false, false, false]
-        for b in 0..<3 {
-            // 次數有增加但現在沒按著：點得太快，補一幀，才不會漏掉
-            let c = Self.count(Self.downs[b]); down[b] = held & (1 << b) != 0 || c != clicks[b]; clicks[b] = c
-        }
-        i.left = down[0]; i.right = down[1]; i.middle = down[2]
+        // Fork: unrolled, no [Bool] allocation on every step (30-120Hz)
+        i.left = pressed(0, held); i.right = pressed(1, held); i.middle = pressed(2, held)
         if i.left {
             let n = dragboard.changeCount
             if dragCount == nil { dragCount = n; delicate = Self.delicate(cursor.kind, own: Self.ownWindow(at: i.pointer)) }
@@ -239,7 +235,12 @@ final class Desktop: NSObject {
         i.volumeChanged = volumeChanged; volumeChanged = false
         let moved = i.pointer != lastPointer; lastPointer = i.pointer
         if pointerOnly { i.left = false; i.right = false; i.middle = false; i.scroll = 0; i.volumeChanged = false; i.carrying = false; return moved }
-        return moved || down.contains(true) || i.scroll != 0 || i.volumeChanged
+        return moved || i.left || i.right || i.middle || i.scroll != 0 || i.volumeChanged
+    }
+    private func pressed(_ b: Int, _ held: Int) -> Bool {
+        // 次數有增加但現在沒按著：點得太快，補一幀，才不會漏掉
+        let c = Self.count(Self.downs[b]), down = held & (1 << b) != 0 || c != clicks[b]
+        clicks[b] = c; return down
     }
 
     // MARK: 貓

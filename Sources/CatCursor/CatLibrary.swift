@@ -67,7 +67,10 @@ extension Coat {
             return Coat.parts.indices.filter { i in !same || shapes.filter { $0.part == Coat.parts[i] } != old.shapes.filter { $0.part == Coat.parts[i] } }
         }
     }
-    var look: Look { Look(colors: colors, hidden: (hidden ?? []).sorted(), shapes: shapes) }
+    // Fork: no sorted() here — look is built on every draw (up to 60fps) just to
+    // compare against the cached texture. Writers store hidden in a stable order
+    // (PanelCoat sorts it), and a pure reorder would only cost one extra repaint.
+    var look: Look { Look(colors: colors, hidden: hidden ?? [], shapes: shapes) }
 }
 
 /// 所有的貓：使用者自己的（存在使用者資料夾，重新打包不會不見），加上用 --cats 指定的（開發用，不能改名和刪除）。

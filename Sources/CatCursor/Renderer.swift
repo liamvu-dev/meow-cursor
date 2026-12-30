@@ -6,6 +6,9 @@ final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
+    /// Fork: reused every draw instead of allocating a descriptor per frame.
+    /// Renderer is main-thread only already (the coat cache dict is not locked).
+    private let pass = MTLRenderPassDescriptor()
     /// 上一次離屏渲染花的 GPU 時間（測試用）
     private(set) var lastGPUms: Double = 0
     private var coats: [String: (look: Coat.Look, texture: MTLTexture)] = [:]
@@ -21,6 +24,9 @@ final class Renderer {
         desc.fragmentFunction = lib.makeFunction(name: "fmain")
         desc.colorAttachments[0].pixelFormat = .bgra8Unorm
         pipeline = try d.makeRenderPipelineState(descriptor: desc)
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
     }
 
     /// 花紋貼圖只畫一次，顏色或開關的部位變了才重畫；重新載入設定後呼叫 forgetCoats()
@@ -51,19 +57,15 @@ final class Renderer {
     /// 畫布切成幾像素一格，要跟 Shader 的 TILE 一致
     private static let tile: Float = 20
     private func encode(_ rig: Rig, _ coat: Coat, to tex: MTLTexture, _ cb: MTLCommandBuffer, headroom: Float = 1) {
-        let rp = MTLRenderPassDescriptor()
-        rp.colorAttachments[0].texture = tex
-        rp.colorAttachments[0].loadAction = .clear
-        rp.colorAttachments[0].storeAction = .store
-        rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        guard let e = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+        pass.colorAttachments[0].texture = tex
+        guard let e = cb.makeRenderCommandEncoder(descriptor: pass) else { return }
         e.setRenderPipelineState(pipeline)
-        let stride = MemoryLayout<V4>.stride
-        e.setVertexBytes(rig.uniforms, length: rig.uniforms.count * stride, index: 0)
-        e.setFragmentBytes(rig.uniforms, length: rig.uniforms.count * stride, index: 0)
-        e.setFragmentTexture(coatTexture(coat, rig.uniforms[0].z / headroom), index: 0)
+        let u = rig.uniforms, stride = MemoryLayout<V4>.stride
+        e.setVertexBytes(u, length: u.count * stride, index: 0)
+        e.setFragmentBytes(u, length: u.count * stride, index: 0)
+        e.setFragmentTexture(coatTexture(coat, u[0].z / headroom), index: 0)
         func tiles(_ v: Float) -> Int { Int((v / Renderer.tile).rounded(.up)) }
-        e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: tiles(rig.uniforms[0].x) * tiles(rig.uniforms[0].y))
+        e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: tiles(u[0].x) * tiles(u[0].y))
         e.endEncoding()
     }
 
