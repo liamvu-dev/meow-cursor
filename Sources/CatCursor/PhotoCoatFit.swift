@@ -403,8 +403,13 @@ final class CatFitter {
         let bodySeen = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].filter { weight[$0] > 0.6 }
         guard bodySeen.count >= 5 else { finish(&out); return out }
         let hb = CatBody(head.0), S = hb.s
-        let hipSeen = [22, 16, 19].filter { weight[$0] > 0.5 }, hipPt = hipSeen.isEmpty ? bodySeen.map { obs[$0] }.reduce(V2(0, 0), +) / Float(bodySeen.count)
-            : hipSeen.map { obs[$0] }.reduce(V2(0, 0), +) / Float(hipSeen.count)
+        let hipSeen = [22, 16, 19].filter { weight[$0] > 0.5 }
+        let hipPt: V2
+        if hipSeen.isEmpty {
+            hipPt = bodySeen.map { obs[$0] }.reduce(V2(0, 0), +) / Float(bodySeen.count)
+        } else {
+            hipPt = hipSeen.map { obs[$0] }.reduce(V2(0, 0), +) / Float(hipSeen.count)
+        }
         let hc = hb.headPoint(CatPose.skull), axis = V2(hc.x, hc.y) - hipPt, al = max(simd_length(axis), 1), dir = V3(axis.x / al, axis.y / al, 0)
         var trials: [(CatPose, Float)] = []
         let lock = NSLock()

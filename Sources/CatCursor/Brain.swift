@@ -284,7 +284,8 @@ final class Brain {
         rollLeft = max(0, rollLeft - raw)
         if scroll.isFinite, scroll != 0, press == nil {
             // 滾一格也要看得出在轉，滾很快也不能轉到看不清
-            let v = min(max(abs(scroll) / max(raw, 1 / 120) / (0.3 * max(scale, 1)), 6), 15)
+            let scrollRate: Float = abs(scroll) / max(raw, Float(1) / 120)
+            let v: Float = min(max(scrollRate / (0.3 * max(scale, 1)), 6), 15)
             if mode != .roll { spin = 0; spinVel = 0 }
             spinVel += ((scroll > 0 ? v : -v) - spinVel) * max(ease(dt, 0.05), 0.2)
             rollLeft = 0.25; playing = nil; meowT = nil; shakeMode = nil; stretching = false; wake()
@@ -1018,8 +1019,6 @@ final class Brain {
         guard active else { reseed(); return }
         let weight = smooth(0.25, 0.85, moving) * (1 - clamp01(turnBlend))
         guard weight > 0.001 else { reseed(); return }
-        let bases = [V3(0.18, 0.075, Anim.pawZ), V3(0.18, -0.075, Anim.pawZ),
-                     V3(-0.27, 0.085, Anim.pawZ), V3(-0.27, -0.085, Anim.pawZ)]
         let walkOff: [Float] = [0.25, 0.75, 0, 0.5]
         let runOff: [Float] = [0.52, 0.62, 0, 0.1]
         let stanceFrac = lerp(0.6, 0.42, run)

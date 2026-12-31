@@ -140,7 +140,10 @@ struct ButtonSlider: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - Self.pad * 2, mid = g.size.height / 2, x = Self.pad + w * Self.place(value, range, home), c = Self.pad + w / 2
+            let w: CGFloat = g.size.width - Self.pad * 2
+            let mid: CGFloat = g.size.height / 2
+            let x: CGFloat = Self.pad + w * Self.place(value, range, home)
+            let c: CGFloat = Self.pad + w / 2
             ZStack(alignment: .topLeading) {
                 // 每一條都畫一段，上下接起來就是一條「標準」縫線
                 Rectangle().fill(Color(theme.soft, 0.45)).frame(width: 1.5, height: g.size.height).offset(x: c - 0.75)

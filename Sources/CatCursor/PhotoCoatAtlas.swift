@@ -103,7 +103,10 @@ final class PhotoView {
     func posture(_ part: Int, _ u: Float) -> Float {
         func leg(_ i: Int) -> Float {
             let o = CatPose.P.legs.rawValue + i * 6, len: [Float] = i < 2 ? [1.5, 1.5, 1.15] : [1.7, 1.9, 1.7]
-            return (0..<3).reduce(Float(0)) { $0 + len[$1] * cos(fit.pose.x[o + $1 * 2]) * cos(fit.pose.x[o + $1 * 2 + 1]) } / len.reduce(0, +)
+            let weighted: Float = (0..<3).reduce(Float(0)) { (acc: Float, j: Int) -> Float in
+                acc + len[j] * cos(fit.pose.x[o + j * 2]) * cos(fit.pose.x[o + j * 2 + 1])
+            }
+            return weighted / len.reduce(Float(0), +)
         }
         guard part == 0 || (part >= 2 && part <= 5) else { return 1 }
         let k = part == 0 ? lerp((leg(2) + leg(3)) / 2, (leg(0) + leg(1)) / 2, smooth(0.35, 0.75, u)) : leg(part - 2)
