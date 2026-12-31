@@ -21,7 +21,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Pinned, not macos-latest: runs 3/4 (3f2e75d) sat queued 15 min and
+    # were cancelled without ever getting a runner.
+    runs-on: macos-14
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +37,10 @@ jobs:
           case " $GOT " in *" arm64 "*) ;; *) echo "missing arm64 slice" >&2; exit 1 ;; esac
           case " $GOT " in *" x86_64 "*) ;; *) echo "missing x86_64 slice" >&2; exit 1 ;; esac
       # Headless harness (no app window, no mouse; coat check writes only to a
-      # temp dir). The first runs (9592618, both branches) were green, so this
-      # gates now: check.sh exits nonzero on unknown NGs (known ones pass).
+      # temp dir). Build was green on the first runs (9592618, both branches);
+      # the check step's real outcome was masked by continue-on-error, so
+      # dropping it now is what actually proves the harness. check.sh exits
+      # nonzero on unknown NGs (known ones pass).
       - name: Behavior check (chibi)
         run: scripts/check.sh chibi
       # .build is a hidden directory and upload-artifact v4 skips hidden
