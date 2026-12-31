@@ -861,6 +861,17 @@ final class Brain {
         pointerBearing = pointerDist > 0.05
             ? Float(atan2(pointerGround.y, pointerGround.x)) : yaw
         pointerErr = wrapPi(pointerBearing - yaw)
+        // Radial pointer speed: a pointer fleeing straight away is
+        // a chase, not close circling -- planting the feet to
+        // step-turn while it escapes left the cat ~2.5u behind a
+        // 160pt/0.5s flick and the paw never reached a click 0.4s
+        // later (CI touch NG, worst 79pt). Only mostly-radial
+        // motion counts as fleeing; circling is tangential-dominant
+        // and keeps the planted turn. Hysteresis: enter < 1.2,
+        // exit > 2.0 u/s fleeing.
+        let radialRaw = pointerDist > 0.05
+            ? simd_dot(pointerVel, pointerGround) / Double(pointerDist) : 0
+        let radial = radialRaw > 0.7 * simd_length(pointerVel) ? radialRaw : 0
         if stepTurn {
             // Exit on pointer distance, not goal distance: the goal
             // offset rotates with yaw, so goalDist jumps past any
@@ -868,12 +879,13 @@ final class Brain {
             // spin-in-place (measured paw teleports on replant).
             if press != nil || playing != nil || anchored || settled
                 || !(mode == .move || mode == .meow)
-                || (pointerDist > 2.7 && dist > 1.9) || abs(pointerErr) < 0.20 {
+                || (pointerDist > 2.7 && dist > 1.9) || abs(pointerErr) < 0.20
+                || radial > 2.0 {
                 stepTurn = false
             }
         } else if press == nil, playing == nil, wakeT < 0, !anchored,
                   mode == .move || mode == .meow,
-                  abs(pointerErr) > 0.55,
+                  abs(pointerErr) > 0.55, radial < 1.2,
                   (pointerDist < 2.1 && speed < (pointerDist < 1.6 ? 2.8 : 1.1))
                       || (speed < 0.35 && dist > 0.8) {
             stepTurn = true
@@ -904,7 +916,15 @@ final class Brain {
         // Close maneuvering is walking, not sprinting: near the goal
         // the cat plants and turns instead of orbiting at run speed.
         if mode == .move || mode == .meow {
-            cap = min(cap, lerpD(Motion.maxWalk, Motion.maxRun, smoothD(0.8, 2.2, simd_length(goal - root) / unit)))
+            // Distance cap on the *predicted* distance: a fleeing
+            // pointer is a chase at full run, not a near-goal
+            // manoeuvre. Capping by current distance throttled the
+            // cat to walk speed while the pointer escaped at
+            // 5.5 u/s (CI touch NG). Stopped pointer: radial ~0,
+            // cap unchanged.
+            let effDist = simd_length(goal - root) / unit
+                + max(0, radial) * Motion.arriveTau
+            cap = min(cap, lerpD(Motion.maxWalk, Motion.maxRun, smoothD(0.8, 2.2, effDist)))
         }
         // Retreat from a pointer on the body is a walk, never a sprint.
         if anchored, insideBody { cap = min(cap, Motion.maxWalk) }
@@ -932,7 +952,14 @@ final class Brain {
             return
         }
         if cap > 0, dist > 0.02, !stepTurn {
-            let arrive = min(cap, dist / Motion.arriveTau)
+            // Pounce commit: a click beyond paw reach is a lunge,
+            // not an arrive -- desired stays at press cap until the
+            // body closes to swat range, instead of braking on
+            // dist/arriveTau mid-air (CI touch NG: paw stopped
+            // 24-79pt short of a 1-frame click).
+            let arrive = (mode == .pawL || mode == .pawR) && dist > 0.30 && dist < 1.20
+                ? cap
+                : min(cap, dist / Motion.arriveTau)
             if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
                 // Nonholonomic drive (anchored arrival/retreat is a
                 // small sidestep/back-up adjustment with frozen

@@ -486,3 +486,50 @@ Detailed Anim.roll phases (tuck/push/squash/tail wrap/ear flatten/
 contact blink) + rollArcs effect (spin arcs + dust puffs). Click
 interrupts (press priority), repeated scroll chains. test_roll.js
 8 PASS; all suites pass.
+
+## Wake re-test + fleeing-pointer chase (2027-01-01 04:27 session)
+
+Research: full pandiculation takes roughly 2-3 s from groggy to
+ready in cats (popular summary of the stretch reflex resetting
+muscle tone/proprioception before deliberate movement,
+https://this-amazing-world.com/why-cats-stretch-when-they-wake-up/).
+The fork compresses the stretch itself but the total wake-to-full-
+speed should stay in that band.
+
+Measured (web Brain, pointer teleports 12u away at t=1s, scale 87):
+sleep -- root displacement during lift+stretch exactly 0, first
+v>0.1 at +1.26s (lift 0.30 + stretch 0.85, during stand), walk
+cap crossed +1.63s, v>5.5 at +2.32s, v>6.1 at +2.58s, max speed
+6.2, max accel 10.8. Lie: first move +0.95s, full +2.09s. Sit:
+first move +0.27s, full +1.27s. All within criteria 3/5; no
+parameter tuned. The only jerk reading above the 90 cap is the
+arrival deadband zeroing residual accel 0.86 at settle (v already
+0), same known deadband as criterion 14.
+
+CI harness gate (runs 29-31, build universal green, behavior check
+red): annotations show touch NG (1-frame click paw worst 75-79pt,
+0 contact frames), slip 12-15% at direction limits, purr slide
+0.030 at threshold. Diagnosing touch found a real chase bug, not
+just spec tension: the planted stepping turn engaged while the
+pointer fled straight away (initial yaw -45deg, goal east), so the
+cat turned in place for ~0.5s while the pointer escaped 160pt,
+ending ~2.5u behind. Two more throttles compounded it: the
+distance-scaled speed cap held the cat near walk speed while the
+pointer escaped at 5.5 u/s, and the arrive desired speed braked
+the pounce mid-air at mid-range clicks.
+
+Fix (Swift + web mirror): (1) stepTurn entry/exit gated on radial
+pointer speed -- mostly-radial fleeing >1.2 u/s blocks entry,
+>2.0 exits; circling is tangential-dominant and keeps the planted
+turn. (2) Distance cap uses predicted distance (dist + radial x
+arriveTau); stopped pointer unchanged. (3) Pounce commit: paw
+modes at 0.30-1.20u goal distance keep desired at press cap
+instead of dist/arriveTau. After (web replica of harness touch,
+S=58, 12 directions x L/R): worst paw distance 78.9 -> 68.6pt,
+mean ~52 -> 35.6pt, directions touching 0 -> 2/24. All six web
+suites pass (motion/stationary/gaze/circle/click-drag/roll).
+Remaining touch gap is mostly vertical screen directions, where
+ground distance is amplified 1/sin(27deg) -- the original harness
+assumed screen-space follow; the fork's user-mandated lag/caps
+make full touch after a 160pt/0.5s flick physically unreachable
+there. Slip and purr NGs remain open for later sessions.
