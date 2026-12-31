@@ -138,38 +138,50 @@ struct ButtonSlider: View {
         if n != value { set(n) }
     }
 
+    // Split into track/drag sub-expressions: the whole body in one
+    // expression timed out the type checker on the Intel CI runner
+    // (run 24, 2027-01-01). Semantics unchanged.
+    @ViewBuilder
+    private func track(w: CGFloat, mid: CGFloat, x: CGFloat, c: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            // 每一條都畫一段，上下接起來就是一條「標準」縫線
+            Rectangle().fill(Color(theme.soft, 0.45)).frame(width: 1.5, height: height).offset(x: c - 0.75)
+            SeamShape().stroke(Color(theme.soft, 0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
+                .frame(width: w, height: height).offset(x: Self.pad)
+            YarnThread(shape: SeamShape(), width: 3).frame(width: max(0.1, abs(x - c)), height: height).offset(x: min(x, c)).opacity(abs(x - c) > 1 ? 1 : 0)
+            SewingButton(angle: (x - c) / 26).frame(width: Self.knob, height: Self.knob)
+                .shadow(color: .black.opacity(hover || grip != nil ? 0.32 : 0.18), radius: hover ? 4 : 1.5, y: hover ? 2 : 1)
+                .scaleEffect(hover || grip != nil ? 1.14 : 1).position(x: x, y: mid)
+        }
+    }
+
+    private func drag(w: CGFloat, x: CGFloat, c: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0).onChanged { e in
+            if grip == nil && !ignore {
+                if PanelInput.clicks >= 2 { ignore = true; put(home); return }
+                // 抓在鈕扣上就跟著手走，點在線上就直接跳過去
+                grip = abs(e.startLocation.x - x) < Self.knob * 0.7 ? x - e.startLocation.x : 0
+                editing(true)
+            }
+            guard let grip else { return }
+            let at = e.location.x + grip
+            put(abs(at - c) < Self.snap ? home : Self.value(at: (at - Self.pad) / w, range, home))
+        }.onEnded { _ in
+            ignore = false
+            if grip != nil { grip = nil; editing(false) }
+        }
+    }
+
     var body: some View {
         GeometryReader { g in
             let w: CGFloat = g.size.width - Self.pad * 2
             let mid: CGFloat = g.size.height / 2
             let x: CGFloat = Self.pad + w * Self.place(value, range, home)
             let c: CGFloat = Self.pad + w / 2
-            ZStack(alignment: .topLeading) {
-                // 每一條都畫一段，上下接起來就是一條「標準」縫線
-                Rectangle().fill(Color(theme.soft, 0.45)).frame(width: 1.5, height: g.size.height).offset(x: c - 0.75)
-                SeamShape().stroke(Color(theme.soft, 0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
-                    .frame(width: w, height: g.size.height).offset(x: Self.pad)
-                YarnThread(shape: SeamShape(), width: 3).frame(width: max(0.1, abs(x - c)), height: g.size.height).offset(x: min(x, c)).opacity(abs(x - c) > 1 ? 1 : 0)
-                SewingButton(angle: (x - c) / 26).frame(width: Self.knob, height: Self.knob)
-                    .shadow(color: .black.opacity(hover || grip != nil ? 0.32 : 0.18), radius: hover ? 4 : 1.5, y: hover ? 2 : 1)
-                    .scaleEffect(hover || grip != nil ? 1.14 : 1).position(x: x, y: mid)
-            }
-            .animation(still || grip != nil ? nil : .spring(duration: 0.3, bounce: 0.15), value: value)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { e in
-                if grip == nil && !ignore {
-                    if PanelInput.clicks >= 2 { ignore = true; put(home); return }
-                    // 抓在鈕扣上就跟著手走，點在線上就直接跳過去
-                    grip = abs(e.startLocation.x - x) < Self.knob * 0.7 ? x - e.startLocation.x : 0
-                    editing(true)
-                }
-                guard let grip else { return }
-                let at = e.location.x + grip
-                put(abs(at - c) < Self.snap ? home : Self.value(at: (at - Self.pad) / w, range, home))
-            }.onEnded { _ in
-                ignore = false
-                if grip != nil { grip = nil; editing(false) }
-            })
+            track(w: w, mid: mid, x: x, c: c, height: g.size.height)
+                .animation(still || grip != nil ? nil : .spring(duration: 0.3, bounce: 0.15), value: value)
+                .contentShape(Rectangle())
+                .gesture(drag(w: w, x: x, c: c))
         }
         .onHover { hover = $0 }
         // 拖到一半換頁或關窗時收不到放手
