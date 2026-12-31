@@ -35,15 +35,16 @@ jobs:
           case " $GOT " in *" arm64 "*) ;; *) echo "missing arm64 slice" >&2; exit 1 ;; esac
           case " $GOT " in *" x86_64 "*) ;; *) echo "missing x86_64 slice" >&2; exit 1 ;; esac
       # Headless harness (no app window, no mouse; coat check writes only to a
-      # temp dir). continue-on-error until the first green run proves Metal
-      # rendering works on the runner; then drop it so NGs gate the build.
-      # check.sh itself exits nonzero on unknown NGs either way.
+      # temp dir). The first runs (9592618, both branches) were green, so this
+      # gates now: check.sh exits nonzero on unknown NGs (known ones pass).
       - name: Behavior check (chibi)
-        continue-on-error: true
         run: scripts/check.sh chibi
+      # .build is a hidden directory and upload-artifact v4 skips hidden
+      # files by default, which left mac-check empty on the first runs.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: mac-check
           path: .build/check/*.txt
           if-no-files-found: ignore
+          include-hidden-files: true
