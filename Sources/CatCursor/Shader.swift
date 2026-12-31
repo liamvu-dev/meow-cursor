@@ -70,19 +70,19 @@ float dLeg(float3 p, U u, int i, thread float& uu) {
     float h1, h2; int o = U_LEG + i * 3;
     float a = cap(p, u[o], u[o + 1], h1), b = cap(p, u[o + 1], u[o + 2], h2);
     float th = u[U_BODY].w;
-    float3 toe = u[o + 2].xyz + float3(0.022, 0, -0.002) * th;
-    float c = length((p - toe) * float3(0.88, 1, 1)) - 0.050 * th;
+    float3 toe = u[o + 2].xyz + float3(0.012, 0, -0.002) * th;
+    float c = length(p - toe) - 0.046 * th;
     uu = a < b ? h1 * 0.5 : 0.5 + h2 * 0.45;
     if (c < min(a, b)) uu = 1.0;
-    return smin(smin(a, b, 0.03), c, 0.02);
+    return smin(smin(a, b, 0.05), c, 0.04);
 }
 // Lower bound on dLeg from the leg's bounding sphere (Rig, U_LEGB+i):
-// outside the sphere, 0.88*(dist-radius) undercuts both capsules and the
-// toe ellipsoid (x scaled 0.88), minus the smin swell 0.03/4+0.02/4.
+// outside the sphere, (dist-radius) undercuts both capsules and the
+// toe sphere, minus the smin swell 0.05/4+0.04/4.
 // Inside the sphere it is -inf, so callers never skip there.
 float legLB(float3 p, U u, int i) {
     float4 b = u[U_LEGB + i]; float d = length(p - b.xyz);
-    return d > b.w ? 0.88 * (d - b.w) - 0.0125 : -1e9;
+    return d > b.w ? (d - b.w) - 0.0225 : -1e9;
 }
 float dTail(float3 p, U u, thread float& uu) {
     float m = 1e9; uu = 0;
@@ -201,7 +201,7 @@ void gather(thread Tile& t, U u, float reach) {
     for (int i = 0; i < 4; i++) {
         int o = U_LEG + i * 3; float3 paw = u[o + 2].xyz;
         for (int k = 0; k < 2; k++) t.bone(M_LEG << i, u[o + k].xyz, u[o + k + 1].xyz, max(u[o + k].w, u[o + k + 1].w) + 0.014, reach);
-        t.bone(M_LEG << i, paw, paw + float3(0.022, 0, -0.002) * th, 0.057 * th + 0.014, reach * 1.14);
+        t.bone(M_LEG << i, paw, paw + float3(0.012, 0, -0.002) * th, 0.057 * th + 0.014, reach * 1.14);
     }
     for (int i = 0; i < TAILN - 1; i++) t.bone(M_TAIL, u[U_TAIL + i].xyz, u[U_TAIL + i + 1].xyz, max(u[U_TAIL + i].w, u[U_TAIL + i + 1].w), reach);
     t.bone(M_SKULL, h, h, 0.31 * H, reach);
@@ -364,7 +364,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
         float side = (bi % 2 == 0) ? 1.0 : -1.0;
         // 大腿根和腳掌也是
         if (bu <= 0.0) bu = -0.015 - 0.07 * capAt(p, u[o], u[o + 1].xyz);
-        else if (bu >= 1.0) bu = 1.015 + 0.07 * (0.5 + 0.5 * dot(normalize(p - u[o + 2].xyz - float3(0.022, 0, -0.002) * u[U_BODY].w), d));
+        else if (bu >= 1.0) bu = 1.015 + 0.07 * (0.5 + 0.5 * dot(normalize(p - u[o + 2].xyz - float3(0.012, 0, -0.002) * u[U_BODY].w), d));
         else bu = clamp(bu, 0.01, 0.99);
         float3 lc = coat(tx, 2 + bi, float2(bu, atan2(q.x, q.y * side) * 180.0 / M_PI_F), lod);
         c = mix(c, lc, smoothstep(-0.006, 0.006, dT - bl));

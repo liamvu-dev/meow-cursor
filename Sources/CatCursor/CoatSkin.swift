@@ -26,8 +26,8 @@ struct CoatSkin {
         let k = u[53].z; return Self.cap(p, at(8), 0.098 * k, at(9) - (at(10) + at(12)) * (0.07 * big), 0.086 * k)
     }
     private func spine(_ p: V3) -> Float { Self.smin(Self.smin(bone(p, 6).d, bone(p, 7).d, 0.05), neck(p).d, 0.08) }
-    private func toe(_ p: V3, _ i: Int) -> Float { simd_length((p - at(16 + i * 3) - V3(0.022, 0, -0.002) * thick) * V3(0.88, 1, 1)) - 0.050 * thick }
-    private func leg(_ p: V3, _ i: Int) -> Float { Self.smin(Self.smin(bone(p, 14 + i * 3).d, bone(p, 15 + i * 3).d, 0.03), toe(p, i), 0.02) }
+    private func toe(_ p: V3, _ i: Int) -> Float { simd_length(p - at(16 + i * 3) - V3(0.012, 0, -0.002) * thick) - 0.046 * thick }
+    private func leg(_ p: V3, _ i: Int) -> Float { Self.smin(Self.smin(bone(p, 14 + i * 3).d, bone(p, 15 + i * 3).d, 0.05), toe(p, i), 0.04) }
     private func tail(_ p: V3) -> (d: Float, u: Float) {
         var m: Float = 1e9, at: Float = 0
         for i in 0..<7 { let c = bone(p, 26 + i); if c.d < m { m = c.d; at = (Float(i) + c.h) / 7 } }
@@ -62,7 +62,7 @@ struct CoatSkin {
         let torso = spine(p); var body = torso
         for i in 0..<4 {
             // 跟 Shader 的 mapD 一致：腿外接球（中心 u[55+i]、半徑 u[55+i].w）夠遠就跳過這條腿
-            let dm = simd_length(p - at(55 + i)), lb: Float = dm > u[55 + i].w ? 0.88 * (dm - u[55 + i].w) - 0.0125 : -1e9
+            let dm = simd_length(p - at(55 + i)), lb: Float = dm > u[55 + i].w ? (dm - u[55 + i].w) - 0.0225 : -1e9
             if Self.smin(torso, lb, 0.05) < body { body = min(body, Self.smin(torso, leg(p, i), 0.05)) }
         }
         // 跟 Shader 的 mapD 一致：尾巴外接球（中心 u[29]、半徑 u[53].w）夠遠就跳過 7 節膠囊
@@ -171,7 +171,7 @@ struct CoatSkin {
                 }
             }
             if let k = reach(foot) {   // 腳掌
-                let toe = at(o + 2) + V3(0.022, 0, -0.002) * thick, d = simd_normalize(at(o + 2) - at(o + 1))
+                let toe = at(o + 2) + V3(0.012, 0, -0.002) * thick, d = simd_normalize(at(o + 2) - at(o + 1))
                 ball(2 + i, toe, k: k, ends: (1.005, 1.1)) { V2(1.015 + 0.07 * (0.5 + 0.5 * simd_dot(simd_normalize($0 - toe), d)), spin($0, o + 1).angle) }
             }
         }

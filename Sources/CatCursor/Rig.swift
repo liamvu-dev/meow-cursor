@@ -126,24 +126,23 @@ struct Rig {
             let side: Float = i % 2 == 0 ? 1 : -1, front = i < 2
             let s = (front ? fs : hs) + left * (side * (front ? 0.070 : 0.075) * (1 + 0.6 * (W - 1)))
             var k = Rig.ik(s, paws[i], (front ? 0.18 : 0.19) * L, (front ? 0.18 : 0.19) * L, front ? V3(-1, 0, 0) : hindBend)
-            let ground = (front ? 0.045 : 0.054) * TH - p.lift
+            let ground = (front ? 0.045 : 0.050) * TH - p.lift
             if k.z < ground { k.z = lerp(k.z, ground, level) }
-            u[14 + i * 3] = V4(s, (front ? 0.060 : 0.086) * TH)
-            u[15 + i * 3] = V4(k, (front ? 0.045 : 0.054) * TH)
-            u[16 + i * 3] = V4(paws[i], 0.041 * TH)
+            u[14 + i * 3] = V4(s, (front ? 0.060 : 0.066) * TH)
+            u[15 + i * 3] = V4(k, (front ? 0.045 : 0.050) * TH)
+            u[16 + i * 3] = V4(paws[i], (front ? 0.041 : 0.045) * TH)
         }
         // Leg bounding spheres (centre u[55+i].xyz, radius u[55+i].w) so
         // Shader/CoatSkin can skip a leg's 2 capsules + toe when it cannot
         // affect the smin result. Radius covers the 3 leg points plus the
-        // thickest leg radius, and the toe ellipsoid (x scaled 0.88 in the
-        // shader, so its radius counts /0.88); see sim_leg_bound.py.
+        // thickest leg radius, and the round toe sphere; see sim_leg_bound.py.
         for i in 0..<4 {
             func at(_ j: Int) -> V3 { V3(u[j].x, u[j].y, u[j].z) }
             let o = 14 + i * 3, m = (at(o) + at(o + 2)) * 0.5
-            let toe = at(o + 2) + V3(0.022, 0, -0.002) * TH
+            let toe = at(o + 2) + V3(0.012, 0, -0.002) * TH
             let r = max(max(simd_length(at(o) - m), simd_length(at(o + 1) - m), simd_length(at(o + 2) - m))
                         + max(u[o].w, u[o + 1].w, u[o + 2].w),
-                        simd_length(toe - m) + 0.050 * TH / 0.88)
+                        simd_length(toe - m) + 0.046 * TH)
             u[55 + i] = V4(m, r)
         }
 

@@ -21,7 +21,7 @@ adult-proportioned cat.
 | Eyes | `Shader.swift:222` | centers y ±0.092, z 0.012; radii (0.054, 0.062) × eye scale; pupil (0.034, 0.043) |
 | Nose / mouth | `Shader.swift` `face()` | z -0.048 / -0.062 (head-local) |
 | Ears | `Rig.swift:150`, `Shader.swift:102` | tip (-0.020, ±0.206, 0.314) head-local; two-triangle cup, thickness 0.028, cup depth 0.040 |
-| Legs | `Rig.swift` leg IK | 2 segments: front 0.18+0.18, hind 0.19+0.19 × leg scale; radii shoulder 0.060/0.086, knee 0.045/0.054, paw 0.041, toe r 0.050 offset +0.022 x |
+| Legs | `Rig.swift` leg IK | 2 segments: front 0.18+0.18, hind 0.19+0.19 × leg scale; radii shoulder 0.060/0.066, knee 0.045/0.050, paw 0.041/0.045 (front/hind), round toe sphere r 0.046 offset +0.012 x, leg smin 0.05/0.04 — hind taper + spherical toe fixed the distorted hind-paw blob (2026-12-31 user screenshot) |
 | Tail | `Rig.swift:123` | 8 points, segment 0.088 × tail scale, radius 0.046 → 0.034 |
 | Camera / canvas | `Rig.swift` | pitch 27°, canvas span 2.5, center (0, 0.58) |
 
