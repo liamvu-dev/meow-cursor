@@ -27,11 +27,13 @@ concurrency:
 
 jobs:
   build:
-    # Pinned to macos-15: macos-14 is retired ("configuration not
-    # supported", runs 5/6). Queue starvation hit macos-latest (runs 3/4)
-    # and macos-15 (runs 7/8) alike, so the label is not the fix; the
-    # single main-only trigger above is.
-    runs-on: macos-15
+    # Intel pool on purpose: the arm64 pools (macos-latest runs 3/4,
+    # macos-15 runs 7/8 and later) repeatedly sat queued 15 min and were
+    # cancelled runnerless in Dec 2026, while macos-15-intel is a
+    # separate MacCloud pool (4 CPU / 14 GB, free for public repos).
+    # The build is universal either way, so the runner arch only
+    # affects queue time, not what gets verified. macos-14 is retired.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
