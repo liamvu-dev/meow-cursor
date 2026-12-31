@@ -211,14 +211,29 @@ struct SewingButton: View {
     @Environment(\.panelTheme) private var theme
     var body: some View {
         Canvas { g, s in
-            let c = CGPoint(x: s.width / 2, y: s.height / 2), r = min(s.width, s.height) / 2 - 1
-            let body = fill ?? theme.solid, mark = fill.map { PanelTheme.lum($0) > 0.35 ? V3(0, 0, 0) : V3(1, 1, 1) } ?? theme.onSolid
-            func ring(_ k: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r * k, y: c.y - r * k, width: 2 * r * k, height: 2 * r * k)) }
+            // Split locals with explicit types: the combined form
+            // timed out the type checker on the Intel CI runner
+            // (run 26, 2027-01-01). Semantics unchanged.
+            let c = CGPoint(x: s.width / 2, y: s.height / 2)
+            let r: CGFloat = min(s.width, s.height) / 2 - 1
+            let body: V3 = fill ?? theme.solid
+            let mark: V3
+            if let fill {
+                mark = PanelTheme.lum(fill) > 0.35 ? V3(0, 0, 0) : V3(1, 1, 1)
+            } else {
+                mark = theme.onSolid
+            }
+            func ring(_ k: CGFloat) -> Path {
+                let d: CGFloat = 2 * r * k
+                return Path(ellipseIn: CGRect(x: c.x - r * k, y: c.y - r * k, width: d, height: d))
+            }
             g.fill(ring(1), with: .color(Color(body)))
             g.stroke(ring(0.72), with: .color(Color(mark, 0.45)), lineWidth: 1)
             g.stroke(ring(0.96), with: .color(Color(theme.ink, 0.55)), lineWidth: 1)
             for i in 0..<4 {
-                let a = angle + .pi / 4 + Double(i) * .pi / 2, p = CGPoint(x: c.x + cos(a) * r * 0.33, y: c.y + sin(a) * r * 0.33)
+                let a: Double = angle + .pi / 4 + Double(i) * .pi / 2
+                let p = CGPoint(x: c.x + CGFloat(cos(a)) * r * 0.33,
+                                y: c.y + CGFloat(sin(a)) * r * 0.33)
                 g.fill(Path(ellipseIn: CGRect(x: p.x - 1.5, y: p.y - 1.5, width: 3, height: 3)), with: .color(Color(mark)))
             }
         }
