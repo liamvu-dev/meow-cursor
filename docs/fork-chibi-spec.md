@@ -278,3 +278,21 @@ means a preset also lands identically on a cat whose home is still the
 old standard shape; sliders still return to that cat's own home.
 Preset ids and localisations are unchanged. Not yet verified on a
 real Mac.
+
+## Tile gather coverage audit (2026-12-31)
+
+`docs/13_performance.md` warns that changing body thickness requires
+rechecking the per-tile `gather` padding in `Shader.swift`, or tiles can
+miss part of the cat. Audited every `gather` bone radius against the true
+SDF extent at the chibi home physique (girth 1.86, legThick 2.0) and the
+slider extremes: spine/neck capsules carry +0.034 over the capsule radius
+(smin swell max 0.02), legs +0.014 (swell 0.0075), toe 0.057*th+0.014
+covers the 0.0568*th ellipsoid x-extent, tail has no padding but the
+global reach slack is +0.075 against 0.0088 swell, skull 0.31H against
+~0.24H extent, collar sphere is reach+thick+half by construction. The
+ear is the tightest: `gather` bounds only the 3 ear points (not the
+cross-triangle M±perp vertices the Rig bounding sphere includes), so it
+was simulated over earBack/earSpread/ear/head ranges
+(`sim_gather_ear.py`): worst margin +0.0134 over true extent
+(thickness 0.033 + swell) before the +0.075 reach slack. No padding
+change needed.
