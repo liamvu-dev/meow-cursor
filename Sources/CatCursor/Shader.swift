@@ -264,12 +264,24 @@ float3 face(float3 c, float3 q, U u, float px) {
         float2 e = float2(dot(rel, t1), dot(rel, t2)) / es;
         float vis = smoothstep(-0.055, -0.015, dot(rel, n));
         float3 iris = dizzy > 0.5 ? float3(1.0) : u[s > 0 ? U_EYE : U_EYER].rgb;
+        // A hollow ring reads only by eye-vs-fur contrast, and several
+        // template eye colours sit almost on their fur (orange eye on
+        // orange fur: WCAG 1.22, dE 9.5; tortie/calico orange side
+        // 1.12-1.18 -- sim_eye_contrast.py). The original filled iris +
+        // pupil never had this problem. A thin ink edge under the ring
+        // (and the lid arcs) defines it on light/mid fur and is nearly
+        // invisible on the approved black starter (ink vs #17171B fur:
+        // WCAG 1.04), so the approved form is unchanged.
         if (happy > 0.5) {
             float d = abs(length(e - float2(0, -0.015)) - 0.030) - 0.006;
-            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * step(-0.008, e.y) * vis);
+            float m = step(-0.008, e.y) * vis;
+            c = mix(c, ink, (1.0 - smoothstep(-ae, ae, d - 0.003)) * m);
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * m);
         } else if (open < 0.22) {
             float d = abs(length(e - float2(0, 0.027)) - 0.034) - 0.006;
-            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * step(e.y, 0.010) * vis);
+            float m = step(e.y, 0.010) * vis;
+            c = mix(c, ink, (1.0 - smoothstep(-ae, ae, d - 0.003)) * m);
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * m);
         } else {
             float2 er = float2(0.028, 0.033 * open);
             float d = (length(e / er) - 1.0) * min(er.x, er.y);
@@ -277,6 +289,7 @@ float3 face(float3 c, float3 q, U u, float px) {
                 float a = atan2(e.y, e.x), r = length(e);
                 c = mix(c, ink, smoothstep(0.1, 0.5, sin(r * 210.0 - a * s + u[U_VIEW].w * 9.0)) * step(d, 0.0) * vis);
             }
+            c = mix(c, ink, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0103)) * vis);
             c = mix(c, iris, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0073)) * vis);
         }
     }

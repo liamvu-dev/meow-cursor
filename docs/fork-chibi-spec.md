@@ -228,3 +228,19 @@ the fat body. Half-strength area doubles (0.201 -> 0.403) roughly
 with body width, as it should. Conclusion: no change to the shadow
 constants or to `rise()`; re-check only if the girth/leg defaults
 move again.
+
+## Eye-ring contrast (2026-12-31)
+
+The hollow ring eye reads only by eye-vs-fur contrast; the original
+filled iris + pupil read on any fur. Measured over the 13 templates
+(sim_eye_contrast.py, WCAG ratio / CIE76 dE of coat.eye against the fur
+under the eye centre): the approved black starter is 10.05 / 99.9, but
+orange is 1.22 / 9.5 (eye colour almost identical to the fur), tortie
+orange side 1.12 / 24.8, calico orange side 1.18 / 47.3, and grey,
+tabby, silver sit at 1.27-1.33 luminance ratio, reading by hue only.
+Fix in Shader.face: a thin ink edge (0.003 eye-units beyond the ring
+band, same for the happy/closed lid arcs) under the ring. Ink against
+the worst furs is WCAG 5.5-9.5, and against the black starter fur
+1.04, so the approved form is visually unchanged while light/mid-fur
+templates get a defined eye. Template eye colours and user-picked eye
+colours are untouched. Not yet verified on a real Mac.
