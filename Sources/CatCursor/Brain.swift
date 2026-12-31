@@ -68,6 +68,17 @@ final class Brain {
     private var wakeLift = 0.30, wakeStretch = 0.85, wakeStand = 0.25, wakeRamp = 1.1
     /// 身體往前伸長的動作（倒下、伸懶腰、趴睡）要多退開幾單位，才不會壓住點擊點
     private var backOff: Float = 0
+    // Arrival anchor: once the pointer has stopped and the cat is close,
+    // the goal pointer + facing freeze. Without this the goal
+    // (pointer - offset(yaw)) rotates as the cat turns, the cat chases
+    // its own rotating goal, and it orbits the click point forever at
+    // ~1.3 u/s instead of settling (measured 2026-12-31: 8.2 units of
+    // path in 20 s of stationary mouse, yaw swinging 1.26 rad, rest
+    // clock never starting). `settled` = anchored, velocity exactly 0,
+    // root/yaw locked; only breathing/blink/idle poses move after that.
+    private var anchorPointer: D2?
+    private var anchorYaw: Float = 0
+    private var settled = false
 
     // MARK: 步態
     private var gait: Float = 0, gaitSpeed: Float = 0, moving: Float = 0, run: Float = 0
@@ -411,6 +422,13 @@ final class Brain {
         }
         if simd_length(vel) > 2.5, longAccel < -6 { crouchTarget = max(crouchTarget, 0.55) } // braking settle
         spring(&crouch, &crouchVel, crouchTarget, 70, 10)
+        if settled {
+            // No residual spring sway once planted.
+            if abs(lean) < 0.002 { lean = 0; leanVel = 0 }
+            if abs(turnLean) < 0.002 { turnLean = 0; turnLeanVel = 0 }
+            if abs(tailLag) < 0.004 { tailLag = 0; tailLagVel = 0 }
+            if abs(crouch) < 0.002 { crouch = 0; crouchVel = 0 }
+        }
         if startT >= 0 { startT += Double(dt); if startT > 0.45 { startT = -1 } }
     }
 
@@ -504,20 +522,39 @@ final class Brain {
                 target = quarter * .pi / 180
             }
         }
+        // Anchored (arrival / pointer-on-body retreat): facing is the
+        // frozen anchor direction. No lookAway body turn, no velocity
+        // chasing -- that feedback loop was the sway/orbit. The head
+        // still glances toward the viewer once settled.
+        if anchorPointer != nil, ![.both, .roll, .drag].contains(mode) {
+            target = anchorYaw
+        }
         yawTarget = target
         if abs(cos(yaw)) > 0.25, shakeMode == nil { facingRight = cos(yaw) > 0 }
         let diff = wrapPi(yawTarget - yaw)
         // Head/eyes look into the turn before the body gets there.
-        let leadTarget = max(-0.5, min(0.5, diff * 0.38))
+        var leadTarget = max(-0.5, min(0.5, diff * 0.38))
+        if settled {
+            leadTarget = max(-0.35, min(0.35, wrapPi(quarter * .pi / 180 - yaw) * 0.35))
+        }
         headLead += (leadTarget - headLead) * ease(dt, 0.055)
         guard dt > 0 else { return }
-        let rateCap: Float = [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
+        if settled, abs(diff) < 0.02 {
+            // Planted: snap the last fraction of a degree and lock, so
+            // yaw does not creep asymptotically forever.
+            yaw = yawTarget; yawVel = 0
+        }
+        let rateCap: Float = anchorPointer != nil ? 2.0
+            : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
             : speed < 0.5 ? 3.6 : speed < Motion.maxWalk ? 3.4 : 3.2
-        let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
-        let dv = max(-Motion.yawAccel * dt, min(Motion.yawAccel * dt, desiredYawVel - yawVel))
-        yawVel += dv
-        yaw = wrapPi(yaw + yawVel * dt)
+        if !(settled && abs(diff) < 0.02) {
+            let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
+            let dv = max(-Motion.yawAccel * dt, min(Motion.yawAccel * dt, desiredYawVel - yawVel))
+            yawVel += dv
+            yaw = wrapPi(yaw + yawVel * dt)
+        }
         if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yawVel = 0 }
+        if settled, abs(diff) < 0.01 { yawVel = 0 }
         dragBlend += ((mode == .drag ? 1 : 0) - dragBlend) * ease(dt, 0.05)
         if dragBlend < 1e-3 { dragBlend = 0 }
         let far: Float = [.dizzy: 0.36 + (room.ear + room.wide) * 1.1, .stretch: 0.24, .sleep: 0.10, .lie: 0.06][mode] ?? 0
@@ -536,11 +573,50 @@ final class Brain {
         if let ps = perceivedSmooth {
             perceivedSmooth = ps + (perceived - ps) * Double(ease(dt, 0.09))
         } else { perceivedSmooth = perceived }
-        let goal = (perceivedSmooth ?? perceived) - offset(yaw) * unit
+        // Pointer inside the body's clearance (mouse point on the cat):
+        // the retreat direction must be chosen ONCE and held with
+        // hysteresis. Re-deciding from the current yaw every frame is
+        // what made the cat sway/hunt on the spot (measured: orbiting
+        // at 2.3 u/s, yaw swinging 1.4 rad, never settling).
+        let pointerGround = groundDelta(pointer - root, unit)
+        let insideBody = simd_length(pointerGround) < 0.80
+        var goal = (perceivedSmooth ?? perceived) - offset(yaw) * unit
         goalDelta = groundDelta(goal - root, unit)
-        let dist = simd_length(goalDelta)
+        var dist = simd_length(goalDelta)
         let speed = simd_length(vel)
         if speed < 0.25 { stillT += Double(dt) } else { stillT = 0 }
+
+        // Anchor entry: (a) pointer stopped and cat close (arrival), or
+        // (b) pointer inside the body clearance (retreat). The anchor
+        // freezes the facing/offset direction; the goal is then
+        // anchorPointer - offset(anchorYaw), which only shifts when
+        // backOff changes (lie/sleep shuffle), never from yaw feedback.
+        if anchorPointer == nil, press == nil, playing == nil, wakeT < 0,
+           mode == .move || mode == .meow {
+            if insideBody {
+                anchorPointer = pointer; anchorYaw = yaw; settled = false
+            } else if idle > 0.25, dist < 1.2 {
+                anchorPointer = pointer
+                anchorYaw = dist > 0.10 ? Float(atan2(goalDelta.y, goalDelta.x)) : yaw
+                settled = false
+            }
+        }
+        if var anchor = anchorPointer {
+            // While the pointer is on the body the anchor point follows
+            // it (retreat direction stays frozen); once it stops, the
+            // anchor stops with it and the cat settles for good.
+            if insideBody, press == nil { anchor = pointer; anchorPointer = pointer }
+            let pointerMoved = simd_distance(pointer, anchor)
+            let pressFar = press != nil && dist > 0.35
+            if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging {
+                anchorPointer = nil; settled = false
+            } else {
+                goal = anchor - offset(anchorYaw) * unit
+                goalDelta = groundDelta(goal - root, unit)
+                dist = simd_length(goalDelta)
+            }
+        }
+        let anchored = anchorPointer != nil
 
         var cap: Double
         switch mode {
@@ -561,11 +637,32 @@ final class Brain {
         if mode == .move || mode == .meow {
             cap = min(cap, lerpD(Motion.maxWalk, Motion.maxRun, smoothD(0.8, 2.2, simd_length(goal - root) / unit)))
         }
+        // Retreat from a pointer on the body is a walk, never a sprint.
+        if anchored, insideBody { cap = min(cap, Motion.maxWalk) }
+
+        // Arrival deadband: close enough + slow enough = planted.
+        // Velocity is zeroed exactly, root/yaw lock, legs stop. The
+        // anchor stays until the pointer moves past the release
+        // threshold, so sub-pixel noise cannot wake the cat.
+        if anchored, press == nil, dist < 0.035, speed < 0.40 {
+            settled = true
+        }
+        // Goal shifted under a settled cat (backOff shuffle into
+        // lie/sleep, or pointer creeping on the body): re-settle.
+        if settled, dist > 0.06 { settled = false }
+        if settled, anchored, press == nil {
+            vel = D2(0, 0); accel = D2(0, 0); desiredVel = D2(0, 0)
+            goalDelta = groundDelta(goal - root, unit)
+            return
+        }
 
         var desired = D2(0, 0)
         if cap > 0, dist > 0.02 {
             let arrive = min(cap, dist / Motion.arriveTau)
-            desired = goalDelta / dist * arrive + pointerVel * 0.45
+            desired = goalDelta / dist * arrive
+            // Feedforward only while chasing a moving pointer; anchored
+            // arrival/retreat must not inherit pointer velocity noise.
+            if !anchored { desired += pointerVel * 0.45 }
             let dsp = simd_length(desired)
             if dsp > cap { desired *= cap / dsp }
         }
@@ -605,10 +702,12 @@ final class Brain {
         else if speed > 3.3 { runLatch = true }
         let runTarget: Float = runLatch ? max(0.65, smooth(2.6, 3.8, speed)) : smooth(2.6, 3.8, speed) * 0.5
         run += (runTarget - run) * ease(dt, 0.16)
-        if movingLatch { if speed < 0.12, abs(yawVel) < 0.5 { movingLatch = false } }
+        if settled { movingLatch = false }
+        else if movingLatch { if speed < 0.12, abs(yawVel) < 0.5 { movingLatch = false } }
         else if speed > 0.32 || abs(yawVel) > 0.9 { movingLatch = true }
         let movingTarget: Float = movingLatch ? 1 : smooth(0.08, 0.4, speed)
-        moving += (movingTarget - moving) * ease(dt, 0.09)
+        moving += (movingTarget - moving) * ease(dt, settled ? 0.05 : 0.09)
+        if settled, moving < 0.01 { moving = 0; gaitSpeed = 0 }
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
         // Stride cycle matched to Anim.walk/run; turning in place also
         // steps (equivalent ground distance from yaw rate).

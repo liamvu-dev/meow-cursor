@@ -155,10 +155,57 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
    ~0.14 s after click with wind-up.
 9. Trajectory plots (mouse vs cat) inspected: smooth arcs, lag
    behind fast pointer, catch-up at own speed.
+10. Stationary pointer = stationary cat. Once arrived, root, yaw and
+    velocity are exactly 0 (no drift/orbit/hunting, legs stopped);
+    only breathing (~0.003 u), blink, tail micro-sway (~0.035 rad)
+    and the deliberate idle timeline (sit 4 s, groom 9 s, lie 16 s,
+    sleep 25 s) move, and each pose settles still between actions.
+    Pointer placed ON the cat's body: the cat picks ONE retreat
+    direction (facing at entry, held with hysteresis), backs away at
+    walk speed to the designed stopping offset, then settles.
+
+## Stationary-pointer fix (2026-12-31, user report)
+
+User: mouse stationary but cat not stationary; clarified the mouse
+point was on the cat's body and the cat swayed as if it could not
+decide a position / had not backed off to its stopping distance.
+
+Root cause: goal = pointer - offset(yaw). As the cat turned, the
+goal rotated around the pointer; yaw chased velocity/goal direction,
+so the cat chased its own rotating goal in a limit cycle. Measured
+(web Brain, stationary mouse): after a flick, orbiting at 1.31 u/s,
+root path 8.2 u in 20 s, yaw swinging 1.26 rad, rest clock reset by
+velocity so sit/groom/lie/sleep never started. Pointer teleported
+onto the body: orbiting at 2.34 u/s, yaw swinging 1.42 rad. Idle
+pose sway was also large (stand tailYaw ±0.12 rad, sit headYaw
+±0.35 rad) and lookAway turned the body after 3 s.
+
+Fix: arrival/retreat anchor. When the pointer has stopped and the
+cat is close, or the pointer is inside the body clearance
+(< 0.80 u ground distance), the facing/offset direction freezes
+(anchorYaw); the goal becomes anchorPointer - offset(anchorYaw),
+which only shifts with backOff (lie/sleep shuffle). While the
+pointer is on the body the anchor point follows it but the retreat
+direction never re-decides; retreat is walk-capped. Arrival
+deadband (dist < 0.035 u, speed < 0.40 u/s) zeroes velocity
+exactly, locks root/yaw (last <0.02 rad snapped), stops gait and
+secondary springs. Anchor releases when the pointer moves
+> max(6 pt, 0.07 u) away (outside the body), on far press or drag;
+sub-threshold noise does not wake the cat. Idle sway amplitudes
+roughly halved/thirded (breathing, tail, sit head-look).
+
+After (node tests, `test_stationary.js`): stationary 60 s, flick-
+then-stop, near stop, click stationary, wiggle-then-stop, teleport
+onto centre/head/tail/edge/front, slow enter body, approach from
+4 directions — root drift 0, yaw range 0, max velocity 0 after
+settle in every case; retreat from body centre settles ~1.2 s after
+teleport at the designed offset; idle timeline intact.
 
 Test scripts: `~/workspace/cat-cursor/motion-realism/`
 (`sim_motion.py` before/after model, `test_web_motion.js` scenario
-assertions on the actual web Brain, `plot_paths.py` trajectories).
+assertions on the actual web Brain, `test_stationary.js`
+stationary-pointer/pointer-on-body assertions, `plot_paths.py`
+trajectories).
 Web demo logic mirrors Swift; user feel-tests on web before Mac
 install. Linux cannot verify Mac build/feel — CI + user Mac test
 remain the final gate.

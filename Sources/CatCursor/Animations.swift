@@ -66,18 +66,22 @@ enum Anim {
         1 - 0.5 * max(0, 1 - c.leg)
     }
 
+    // Idle life is deliberately subtle (fork, 2026-12-31): with the
+    // pointer stationary the cat must read as standing still --
+    // breathing ~0.003 units, tail micro-sway ~0.035 rad, blink.
+    // Larger continuous sway read as 'not standing still' to the user.
     static func stand(_ c: AnimContext) -> Pose {
         var p = Pose()
         let br = sin(c.time * 2.2)
-        p.hip = V3(-0.25, 0, 0.385 + br * 0.003)
-        p.chest = V3(0.15, 0, 0.40 + br * 0.006)
-        p.head = V3(0.31, 0, 0.66 + br * 0.007)
+        p.hip = V3(-0.25, 0, 0.385 + br * 0.0015)
+        p.chest = V3(0.15, 0, 0.40 + br * 0.003)
+        p.head = V3(0.31, 0, 0.66 + br * 0.0035)
         p.pawFL = V3(0.18, 0.075, pawZ); p.pawFR = V3(0.18, -0.075, pawZ)
         p.pawHL = V3(-0.27, 0.085, pawZ); p.pawHR = V3(-0.27, -0.085, pawZ)
-        p.tailPitch = 0.75 + sin(c.time * 1.3) * 0.06
-        p.tailCurl = 0.10 + sin(c.time * 1.3 + 0.8) * 0.05
-        p.tailYaw = sin(c.time * 1.7) * 0.12
-        p.tailYawCurl = sin(c.time * 1.7 - 0.7) * 0.08
+        p.tailPitch = 0.75 + sin(c.time * 1.3) * 0.02
+        p.tailCurl = 0.10 + sin(c.time * 1.3 + 0.8) * 0.015
+        p.tailYaw = sin(c.time * 1.7) * 0.035
+        p.tailYawCurl = sin(c.time * 1.7 - 0.7) * 0.025
         p.eyeOpen = 1 - c.blink
         return p
     }
@@ -218,16 +222,16 @@ enum Anim {
     static func sit(_ c: AnimContext) -> Pose {
         var p = stand(c)
         let br = sin(c.time * 2.0)
-        p.hip = V3(-0.17, 0, 0.165); p.chest = V3(0.06, 0, 0.40 + br * 0.006)
-        p.head = V3(0.15, 0, 0.68 + br * 0.008)
+        p.hip = V3(-0.17, 0, 0.165); p.chest = V3(0.06, 0, 0.40 + br * 0.003)
+        p.head = V3(0.15, 0, 0.68 + br * 0.004)
         p.pawFL = V3(0.17, 0.06, pawZ); p.pawFR = V3(0.17, -0.06, pawZ)
         p.pawHL = V3(0.05, 0.135, pawZ); p.pawHR = V3(0.05, -0.135, pawZ)
         p.kneeUp = 1; p.arch = 0.03
         p.tailPitch = -0.35; p.tailCurl = 0.06
-        p.tailYaw = c.side * (0.75 + sin(c.time * 1.1) * 0.10); p.tailYawCurl = c.side * (0.27 + sin(c.time * 1.1 - 0.8) * 0.06)
+        p.tailYaw = c.side * (0.75 + sin(c.time * 1.1) * 0.04); p.tailYawCurl = c.side * (0.27 + sin(c.time * 1.1 - 0.8) * 0.025)
         let look = sin(c.time * 0.55)
-        p.headYaw = look * abs(look) * 0.35
-        p.headRoll = sin(c.time * 0.37) * 0.05
+        p.headYaw = look * abs(look) * 0.12
+        p.headRoll = sin(c.time * 0.37) * 0.02
         return p
     }
 
@@ -256,13 +260,13 @@ enum Anim {
         var p = stand(c)
         let br = sin(c.time * 1.7)
         // 肚子貼地、前臂平放、後腳收在身體旁。手腳離身體太遠時，鏡頭從上往下看會像踩在更低的地方
-        p.hip = V3(-0.21, 0, 0.122 + br * 0.003); p.chest = V3(0.12, 0, 0.128 + br * 0.005)
-        p.head = V3(0.24, 0, 0.36 + br * 0.008)
+        p.hip = V3(-0.21, 0, 0.122 + br * 0.0015); p.chest = V3(0.12, 0, 0.128 + br * 0.0025)
+        p.head = V3(0.24, 0, 0.36 + br * 0.004)
         p.pawFL = V3(0.29, 0.06, pawZ); p.pawFR = V3(0.29, -0.06, pawZ)
         p.pawHL = V3(0.03, 0.11, pawZ); p.pawHR = V3(0.03, -0.11, pawZ)
         p.kneeUp = 0.3; p.girth = 0.012
         p.tailPitch = -0.50; p.tailCurl = 0.08 // 往下垂到地上，不然會浮在半空
-        p.tailYaw = 0.10 * c.side; p.tailYawCurl = (0.10 + sin(c.time * 0.9) * 0.05) * c.side
+        p.tailYaw = 0.10 * c.side; p.tailYawCurl = (0.10 + sin(c.time * 0.9) * 0.02) * c.side
         p.eyeOpen = min(p.eyeOpen, 0.72)
         return p
     }
