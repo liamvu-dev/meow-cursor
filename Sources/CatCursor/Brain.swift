@@ -676,11 +676,16 @@ final class Brain {
             // yaw does not creep asymptotically forever.
             yaw = yawTarget; yawVel = 0
         }
+        // Slow body yaw is capped hardest (2.2 rad/s under 0.8 u/s):
+        // near-stationary heading changes must step/plant, not spin.
+        // (An earlier `speed < 0.5 ? 3.6` branch here was unreachable
+        // behind the 0.8 branch; removed 2026-12-31, no behaviour
+        // change -- measured caps are the ones below.)
         let rateCap: Float = stepTurn ? 2.6
             : anchorPointer != nil ? 2.0
             : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
             : speed < 0.8 ? 2.2
-            : speed < 0.5 ? 3.6 : speed < Motion.maxWalk ? 3.4 : 3.2
+            : speed < Motion.maxWalk ? 3.4 : 3.2
         if !(settled && abs(diff) < 0.02) {
             let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
             let yawAccel: Float = stepTurn ? 10 : Motion.yawAccel

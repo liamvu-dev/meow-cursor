@@ -110,7 +110,7 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Steering τ | 0.12 s | desired−velocity steering, clamped by accel/brake |
 | Arrive τ | 0.42 s | desired speed = dist/τ near goal, no orbit |
 | Pointer feedforward | 0.45 × smoothed pointer velocity | Cat predicts prey motion, lag without mush |
-| Yaw rate cap | 3.6 rad/s slow, 3.4 walk, 3.2 run, 1.6 rest | 180° reversal arcs over ~1.3 s at run |
+| Yaw rate cap | 2.2 rad/s under 0.8 u/s, 3.4 walk, 3.2 run, 2.6 stepping turn, 2.0 anchored, 1.6 rest | 180° reversal arcs over ~1.3 s at run; near-stationary heading changes step/plant instead of spinning (dead `speed < 0.5 ? 3.6` branch removed 2026-12-31, measured behaviour unchanged) |
 | Yaw accel cap | 12 rad/s² | Heading cannot snap even from rest |
 | Head lead | 0.38 × heading error, cap 0.5 rad, τ 0.055 s | Eyes/head look into turn before body |
 | Start anticipation | 0.16 s crouch + cap ramp from rest, far goal | Anticipation principle |

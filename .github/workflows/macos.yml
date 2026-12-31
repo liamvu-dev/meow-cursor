@@ -36,9 +36,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
+      # Split compile vs arch-verify into separate steps: run 12
+      # (167b788) failed inside the combined step and the public API
+      # only showed the step name, so it was impossible to tell a
+      # Swift compile error from a lipo/slice failure without logs.
       - name: Build universal release
+        run: swift build -c release --arch arm64 --arch x86_64
+      - name: Verify universal slices
         run: |
-          swift build -c release --arch arm64 --arch x86_64
           BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/CatCursor"
           GOT="$(lipo -archs "$BIN")"
           echo "archs: $GOT"
