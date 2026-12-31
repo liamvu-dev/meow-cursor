@@ -10,8 +10,21 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/catcursor.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 echo "1/5 編譯"
-swift build -c release --package-path "$ROOT"
-BIN="$(swift build -c release --package-path "$ROOT" --show-bin-path)/CatCursor"
+# 預設 universal（arm64 + x86_64）：zip 是給別人下載的，Intel 和 Apple Silicon 都要能跑。
+# 只編本機架構：MEOW_NATIVE=1 scripts/build.sh。$ARCHS 不加引號是故意的字串展開
+# （macOS 內建 bash 3.2 的空陣列配 set -u 會出錯，不能用陣列）。
+ARCHS="--arch arm64 --arch x86_64"
+if [ "${MEOW_NATIVE:-}" = "1" ]; then ARCHS=""; fi
+# shellcheck disable=SC2086
+swift build -c release --package-path "$ROOT" $ARCHS
+# shellcheck disable=SC2086
+BIN="$(swift build -c release --package-path "$ROOT" $ARCHS --show-bin-path)/CatCursor"
+if [ -n "$ARCHS" ]; then
+  GOT="$(lipo -archs "$BIN")"
+  case " $GOT " in *" arm64 "*) ;; *) echo "universal binary 缺 arm64：$GOT" >&2; exit 1 ;; esac
+  case " $GOT " in *" x86_64 "*) ;; *) echo "universal binary 缺 x86_64：$GOT" >&2; exit 1 ;; esac
+  echo "架構：$GOT"
+fi
 
 echo "2/5 組裝"
 NEW="$WORK/Meow Cursor.app"
