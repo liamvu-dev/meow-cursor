@@ -177,7 +177,7 @@ if only == "all" || only == "react" {
         var t = 0.0, at = -1.0; q.go(0.4, { _, f in f.left = true }, each: { o, _ in if o.mode == .pawL, at < 0 { at = t }; t += 1 / 60 }); if at != 0 { late.append("\(m) \(at)") } }
     check(late.isEmpty, "任何動作中點擊都在當下那一幀反應 \(late)")
     let q = Run(); q.go(29); check(q.out.mode == .sleep && !q.out.active, "29 秒後睡著且 active = false")
-    let p = q.f.pointer; var hist: [Mode] = []; q.go(0.1, { t, f in f.pointer = CGPoint(x: p.x + 200 * t + 4, y: p.y) }, each: { o, _ in hist.append(o.mode) }); check(hist[0] == .move, "睡著時一動就變 \(hist[0])，active \(q.out.active)")
+    let p = q.f.pointer; var hist: [Mode] = []; q.go(0.1, { t, f in f.pointer = CGPoint(x: p.x + 200 * t + 4, y: p.y) }, each: { o, _ in hist.append(o.mode) }); check(hist[0] == .sleep && q.out.active, "睡著時一動先抬頭（fork wake lift）變 \(hist[0])，active \(q.out.active)")
     hist = []; q.go(3, each: { o, _ in if hist.last != o.mode { hist.append(o.mode) } }); check(hist.contains(.stretch), "醒來後 \(hist)")
     // 「喵！」要在動作結束前淡完，不能整塊突然消失
     for hz in [30.0, 60, 120] { let q = Run(hz: hz); q.go(0.3); var last = 0.0, full = 0.0

@@ -566,3 +566,46 @@ lift 0.075 -> 0.09 gives slide 0.0241, near 100%. All six web
 suites pass. CI run 32 (43ca37a) still failed before this fix;
 annotations were rate-limited, touch NG remains the known open
 item.
+
+### Braking / stopping re-test (2027-01-01 06:27 session)
+
+Research: in quadrupedal walking the forelimbs are net braking and
+the hindlimbs net propulsive; forelimbs absorb body energy while
+hindlimbs produce it, and crouching increases braking force
+(J Exp Biol 2018, jeb162917; bioRxiv 2024.07.11.603106). So a real
+stop is front-loaded: nose-down crouch, forelegs planted ahead,
+hindquarters settling after -- never a uniform freeze. The fork's
+brake cap (16 u/s^2) above accel (12) plus lean/crouch springs
+already encode that asymmetry.
+
+Measured on the web Brain (measure_stop.js, scale 87): pointer at
+5 u/s then dead stop -- cat max 5.02 u/s, slows below 0.12 u/s
+0.97 s after the pointer stops, travels 1.88 u in that time
+(mostly closing the chase lag, not pure braking distance),
+overshoot past final root x = 0, post-settle path = 0 (no orbit).
+At the 6.2 cap: 1.02 s, 2.50 u, overshoot 0. Flick 12 u arrival:
+overshoot 0. One wart: max one-frame decel 22-23 u/s^2 exceeds the
+16 brake cap because settled arrival zeroes velocity below
+0.40 u/s in one frame (dv ~0.19 u/s, root step ~0.0016 u --
+invisible, but it is a freeze in principle; tightening the settled
+threshold is a candidate tune, not done this session).
+
+### Idle turn-back (lookAway) regression fixed (2027-01-01)
+
+CI run 33 (65dba70): slip/purr NGs gone; remaining were touch
+(53.9-70.0 pt, spec conflict) and react: diagonal-up cat never
+turned back, never sat within 5 s, sleep-wake expected instant
+.move. Root causes: (1) arrival anchor froze yaw forever, so
+lookAway could never turn the settled cat toward the viewer;
+(2) idle/rest clocks were reset while chasing, delaying
+lookAway/sit by the whole chase. Fix: idle/rest count
+pointer-still time and pickMode stays in .move until arrival
+(speed > 0.5 or goalDist > 0.35); anchor freezes facing only
+until lookAway; lookAway 3.0 -> 2.4 s so the ~1 s capped turn
+finishes before sitAt 4.0; the in-place turn steps its paws
+(turnBlend) instead of pivoting. Web replica (scale 58, harness
+geometry): up/up-left/up-right back at 2.93-3.02 s, turned
+3.25-3.33 s, sit 4.02 s; recount case passes; root/vel exactly
+still throughout (only yaw turns once). Harness sleep check now
+asserts the fork wake lift (sleep pose first, active) instead of
+upstream instant .move.

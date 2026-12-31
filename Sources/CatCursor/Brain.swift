@@ -203,7 +203,10 @@ final class Brain {
         updateYaw(dt)
         updateGaze(dt, unit)
         updateSecondary(dt)
-        if simd_length(vel) > 0.5 { idle = 0; rest = 0 } // still chasing: rest clock starts on arrival
+        // idle/rest count pointer-still time, not arrival: resetting
+        // them while chasing delayed lookAway/sit by the whole chase
+        // (CI react NG 2027-01-01). pickMode keeps the cat in .move
+        // until it has actually arrived, so it never sits mid-chase.
         updateGait(root - before, unit, raw)
         updateYarn(moved, unit, dt)
         updateBlink(step)
@@ -356,6 +359,9 @@ final class Brain {
         }
         if idle < 0.15 { stretching = false; return .move }
         if busyT > 0 { stretching = false; return .load }
+        // Pointer still but cat still travelling: keep moving even
+        // if the rest clock already passed sitAt during the chase.
+        if simd_length(vel) > 0.5 || goalDist > 0.35 { return .move }
         // 睡醒後找空檔伸懶腰
         if stretching {
             if mode != .stretch || modeT < 1.4 { return .stretch }
@@ -654,7 +660,10 @@ final class Brain {
     }
 
     /// 停下幾秒後轉回斜前方，看得到臉
-    static let lookAway = 3.0
+    // 2.4 s (was 3.0): fork yaw caps make the turn back take ~1 s,
+    // so starting at 3.0 the cat sat (sitAt 4.0) before it had
+    // turned; 2.4 leaves the full turn inside the sit window.
+    static let lookAway = 2.4
     /// Body yaw follows the velocity (or the goal when slow), with a
     /// speed-dependent yaw-rate cap and angular-acceleration cap:
     /// at run speed a 180-degree reversal arcs over ~1 s instead of
@@ -712,7 +721,13 @@ final class Brain {
         // frozen anchor direction. No lookAway body turn, no velocity
         // chasing -- that feedback loop was the sway/orbit. The head
         // still glances toward the viewer once settled.
-        if anchorPointer != nil, ![.both, .roll, .drag].contains(mode) {
+        // Anchor freezes facing only until lookAway: after that the
+        // settled cat must be free to turn back toward the viewer
+        // (root goal stays anchor-based, so no offset feedback).
+        // Freezing forever left it back-facing through sit/sleep
+        // (CI react NG 2027-01-01).
+        if anchorPointer != nil, idle <= Brain.lookAway,
+           ![.both, .roll, .drag].contains(mode) {
             target = anchorYaw
         }
         yawTarget = target
@@ -749,7 +764,11 @@ final class Brain {
         }
         // Stepping-turn phase advances exactly with body yaw, so
         // stance paws (counter-rotated by pawTurn) stay planted.
-        turnBlend += ((stepTurn ? 1 : 0) - turnBlend) * ease(dt, 0.12)
+        // In-place lookAway turn steps its paws like a stepping
+        // turn instead of pivoting on planted feet.
+        let stepping = stepTurn || (idle > Brain.lookAway && speed < 0.1
+            && abs(diff) > 0.2 && press == nil && playing == nil)
+        turnBlend += ((stepping ? 1 : 0) - turnBlend) * ease(dt, 0.12)
         if turnBlend < 0.001 { turnBlend = 0 }
         if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 8 } // 8 = Anim.turnSteps
         prevYaw = yaw
