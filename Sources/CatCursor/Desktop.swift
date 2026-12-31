@@ -266,7 +266,7 @@ final class Desktop: NSObject {
     }
     private func rig(_ pose: Pose, _ yaw: Float, _ coat: Coat, _ time: Float) -> Rig {
         let px = Float(metal.drawableSize.width), s = Float(scale)
-        return Rig(pose: pose, yaw: yaw, coat: coat, pixels: V2(px, px), unitsPerPixel: 1 / (s * Float(backing)), ink: 0.6 / s, border: 2.6 / s, time: time)
+        return Rig(pose: pose, yaw: yaw, coat: coat, pixels: V2(px, px), unitsPerPixel: 1 / (s * Float(backing)), ink: Rig.stickerInkPt / s, border: Rig.stickerBorderPt / s, time: time)
     }
     /// 特效的圖和它在圖層裡的位置
     private func effectImage(_ fx: [Effect], _ rig: Rig) -> (CGImage, CGRect)? {

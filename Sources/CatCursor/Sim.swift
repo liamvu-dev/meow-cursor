@@ -110,7 +110,7 @@ enum Sim {
 
         let s = brain.scale, side = CGFloat(Rig.canvasSpan * s), n = Int(side * px)
         let rig = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(Float(n), Float(n)), unitsPerPixel: Rig.canvasSpan / Float(n),
-                      ink: 0.95 / s, border: 1.9 / s, time: Float(f.time))
+                      ink: Rig.stickerInkPt / s, border: Rig.stickerBorderPt / s, time: Float(f.time))
         guard let cat = r.image(rig, coat: coat, size: n) else { return nil }
         let center = CGFloat(Rig.canvasCenter.y * s)
         c.draw(cat, in: CGRect(x: o.root.x - side / 2, y: o.root.y + center - side / 2, width: side, height: side))

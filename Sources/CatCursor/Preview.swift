@@ -18,7 +18,7 @@ enum Preview {
     static func cat(_ r: Renderer, _ coat: Coat, _ pose: Pose, yaw: Float, cell: Int, scale: Float, time: Float = 0) -> CGImage? {
         let upp = Rig.canvasSpan / Float(cell), pts = 1 / (upp * scale) // scale = 每 pt 幾個像素
         let rig = Rig(pose: pose, yaw: yaw, coat: coat, pixels: V2(Float(cell), Float(cell)),
-                      unitsPerPixel: upp, ink: 0.95 / pts, border: 1.9 / pts, time: time)
+                      unitsPerPixel: upp, ink: Rig.stickerInkPt / pts, border: Rig.stickerBorderPt / pts, time: time)
         return r.image(rig, coat: coat, size: cell)
     }
 

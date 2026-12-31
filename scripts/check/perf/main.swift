@@ -54,7 +54,7 @@ case "shots":
         for i in 1...66 {
             f.time += 1 / 60; f.pointer.x += k == 0 ? 0 : 0.05; let o = b.update(f)
             guard i % 13 == 0 else { continue }
-            let rig = Rig(pose: o.pose, yaw: o.yaw + Float(i) * 0.09 * Float(k), coat: c, pixels: V2(Float(n), Float(n)), unitsPerPixel: 1 / (scale * 2), ink: 0.95 / scale, border: 1.9 / scale, time: Float(f.time))
+            let rig = Rig(pose: o.pose, yaw: o.yaw + Float(i) * 0.09 * Float(k), coat: c, pixels: V2(Float(n), Float(n)), unitsPerPixel: 1 / (scale * 2), ink: Rig.stickerInkPt / scale, border: Rig.stickerBorderPt / scale, time: Float(f.time))
             var best = 1e9; var im: CGImage?
             for _ in 0..<4 { im = r.image(rig, coat: c, size: n); best = min(best, r.lastGPUms) }
             ms += best; out.append(im!.dataProvider!.data! as Data)

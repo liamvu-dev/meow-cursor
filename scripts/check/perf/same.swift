@@ -48,7 +48,7 @@ struct Same {
         let l = CatLibrary(builtIn: [], folder: nil), poses: [Pose] = [Anim.stand(AnimContext()), Anim.sleep(AnimContext()), Anim.sit(AnimContext())]
         var most = 0, sum = 0, count = 0, half = 0
         for t in CoatTemplates.all { let c = try l.add(t, name: t.id); for (k, pose) in poses.enumerated() { for scale in [Float(44), 87, 120] {
-            let n = Int(scale * 5), up = 1 / (scale * 2), rig = Rig(pose: pose, yaw: Float(k) * 1.9 - 0.8, coat: c, pixels: V2(Float(n), Float(n)), unitsPerPixel: up, ink: 0.95 / scale, border: 1.9 / scale, time: 0)
+            let n = Int(scale * 5), up = 1 / (scale * 2), rig = Rig(pose: pose, yaw: Float(k) * 1.9 - 0.8, coat: c, pixels: V2(Float(n), Float(n)), unitsPerPixel: up, ink: Rig.stickerInkPt / scale, border: Rig.stickerBorderPt / scale, time: 0)
             r.forgetCoats(); let a = Same.bytes(r.image(rig, coat: c, size: n)!)
             let small = r.textureSize(c.id)
             // 先畫一張大的，這隻貓的貼圖就會是完整的，之後沿用
@@ -65,7 +65,7 @@ struct Same {
         let scale: CGFloat = 110, b: CGFloat = 2, n = 550, half = DesktopNap.half(scale, b)
         func live(_ t: Float, _ side: Float) -> Rig {
             var c = AnimContext(); c.time = t; c.side = side
-            return Rig(pose: Anim.sleep(c), yaw: 0.4, coat: coat, pixels: V2(Float(n), Float(n)), unitsPerPixel: 1 / Float(scale * b), ink: 0.95 / Float(scale), border: 1.9 / Float(scale), time: t)
+            return Rig(pose: Anim.sleep(c), yaw: 0.4, coat: coat, pixels: V2(Float(n), Float(n)), unitsPerPixel: 1 / Float(scale * b), ink: Rig.stickerInkPt / Float(scale), border: Rig.stickerBorderPt / Float(scale), time: t)
         }
         var off: Float = 0
         for k in 0..<400 {
@@ -95,7 +95,7 @@ struct Same {
         let scale: CGFloat = 110, b: CGFloat = 2, canvas = CGRect(x: 47, y: 47, width: 275, height: 275), side = 369, nap = DesktopNap(), head = CGPoint(x: 210, y: 150)
         func rig(_ t: Float) -> Rig {
             var c = AnimContext(); c.time = t; c.side = 1
-            return Rig(pose: Anim.sleep(c), yaw: 0.4, coat: coat, pixels: V2(550, 550), unitsPerPixel: 1 / 220, ink: 0.95 / 110, border: 1.9 / 110, time: 0)
+            return Rig(pose: Anim.sleep(c), yaw: 0.4, coat: coat, pixels: V2(550, 550), unitsPerPixel: 1 / 220, ink: Rig.stickerInkPt / 110, border: Rig.stickerBorderPt / 110, time: 0)
         }
         func page(_ rect: CGRect, _ f: (CGContext) -> Void) -> CGImage { let c = DesktopWindow.canvas(Int(rect.width * b), Int(rect.height * b), nil)!; c.scaleBy(x: b, y: b); c.translateBy(x: -rect.minX, y: -rect.minY); f(c); return c.makeImage()! }
         let top = CGFloat(rig(0).earTop) * scale
@@ -117,14 +117,14 @@ struct Same {
     mutating func skipping(_ r: Renderer, _ coat: Coat) {
         let up = Float(1) / 220
         func draw(_ o: CatFrame, _ dx: Float = 0) -> (Rig, [UInt8]) {
-            var g = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(550, 550), unitsPerPixel: up, ink: 0.95 / 110, border: 1.9 / 110, time: 0); let plain = g
+            var g = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(550, 550), unitsPerPixel: up, ink: Rig.stickerInkPt / 110, border: Rig.stickerBorderPt / 110, time: 0); let plain = g
             g.uniforms[1].z += dx * up; return (plain, Same.bytes(r.image(g, coat: coat, size: 550)!))
         }
         let brain = Brain(); brain.scale = 110; var f = InputFrame(); f.dt = 1 / 60; f.pointer = CGPoint(x: 400, y: 400)
         var kept: (Rig, [UInt8], Int)?, ratio = 0.0, pairs = 0, frames = 0, drawn = 0
         for k in 0..<60 * 24 {
             f.time += 1 / 60; let o = brain.update(f); guard k > 30 else { kept = nil; continue }
-            frames += 1; let g = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(550, 550), unitsPerPixel: up, ink: 0.95 / 110, border: 1.9 / 110, time: 0)
+            frames += 1; let g = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(550, 550), unitsPerPixel: up, ink: Rig.stickerInkPt / 110, border: Rig.stickerBorderPt / 110, time: 0)
             guard let was = kept, g.shift(from: was.0) * 220 < 0.25 else {
                 let a = draw(o); kept = (a.0, a.1, Same.total(a.1, draw(o, 0.25).1)); drawn += 1; continue
             }

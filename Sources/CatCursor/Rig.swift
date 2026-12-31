@@ -7,6 +7,14 @@ struct Rig {
     /// 畫布中心在貓腳底上方多少（單位）
     static let canvasCenter = V2(0, 0.58)
     static let canvasSpan: Float = 2.5
+    /// Fork: desktop sticker outline in pt (thin ink line + thick white
+    /// border, approved form). Single source for the desktop cat and
+    /// every site that simulates it (Sim, Preview.cat, behaviour/perf
+    /// checks) -- they previously kept the pre-fork 0.95/1.9, so the
+    /// cover check tested a silhouette 0.35pt thinner per side than
+    /// the shipped cat (sim_sticker_border.py). Panel/icon/readme art
+    /// keeps its own fixed-unit outline for large artwork.
+    static let stickerInkPt: Float = 0.6, stickerBorderPt: Float = 2.6
 
     var uniforms = [V4](repeating: .zero, count: 60)
     /// 頭頂在螢幕上的位置（相對腳底，單位）

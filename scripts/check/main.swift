@@ -32,7 +32,7 @@ final class Run {
 }
 /// 某個螢幕點（相對腳底，單位）被貓蓋住的透明度，只看身體不看白邊
 func alpha(_ o: CatFrame, _ p: CGPoint) -> Double {
-    let n = 145, rig = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(145, 145), unitsPerPixel: 2.5 / 145, ink: 0.95 / Float(S), border: 1.9 / Float(S), time: 0)
+    let n = 145, rig = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(145, 145), unitsPerPixel: 2.5 / 145, ink: Rig.stickerInkPt / Float(S), border: Rig.stickerBorderPt / Float(S), time: 0)
     let im = r.image(rig, coat: coat, size: n)!, d = im.dataProvider!.data! as Data
     let ux = (p.x - o.root.x) / S, uy = (p.y - o.root.y) / S - Double(Rig.canvasCenter.y)
     let x = Int((ux / 2.5 + 0.5) * 145), y = Int((0.5 - uy / 2.5) * 145)
@@ -74,7 +74,7 @@ if only == "all" || only == "cover" {
 }
 if only == "all" || only == "slip" { // 呼嚕轉圈：踩著地的腳不能跟著身體滑，四隻腳不能互相穿過去。看骨架算完的位置，體型也算在內
     func feet(_ i: Int) -> [V3] { let t = Float(i) / 120, p = Anim.purr(AnimContext(), t: t), yaw: Float = -0.75 * .pi, y = yaw + p.yaw
-        let u = Rig(pose: p, yaw: yaw, coat: coat, pixels: V2(145, 145), unitsPerPixel: 2.5 / 145, ink: 0.95 / Float(S), border: 1.9 / Float(S), time: 0).uniforms
+        let u = Rig(pose: p, yaw: yaw, coat: coat, pixels: V2(145, 145), unitsPerPixel: 2.5 / 145, ink: Rig.stickerInkPt / Float(S), border: Rig.stickerBorderPt / Float(S), time: 0).uniforms
         return [16, 19, 22, 25].map { V3(u[$0].x * cos(y) - u[$0].y * sin(y), u[$0].x * sin(y) + u[$0].y * cos(y), u[$0].z) } }
     let all = (0...252).map(feet), floor = all[0].map(\.z); var slide: Float = 0, down = all[0].map { Optional($0) }
     for f in all { for k in 0..<4 { if f[k].z > floor[k] + 0.004 { down[k] = nil } else if let d = down[k] { slide = max(slide, simd_length(f[k] - d)) } else { down[k] = f[k] } } }
@@ -273,7 +273,7 @@ var worst: [String: Double] = [:], n = 0
 for m in Mode.allCases { for a in [0.0, .pi, .pi / 2, -.pi / 2, .pi / 4] {
     let q = Run(); q.line(cos(a) * 200, sin(a) * 200, 0.4); q.b.play(m); var k = 0
     q.go(1.6, each: { o, f in k += 1; guard k % 5 == 0 else { return }; n += 1
-        let rig = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(200, 200), unitsPerPixel: 2.5 / 200, ink: 0.95 / Float(S), border: 1.9 / Float(S), time: 0)
+        let rig = Rig(pose: o.pose, yaw: o.yaw, coat: coat, pixels: V2(200, 200), unitsPerPixel: 2.5 / 200, ink: Rig.stickerInkPt / Float(S), border: Rig.stickerBorderPt / Float(S), time: 0)
         let d = r.image(rig, coat: coat, size: 200)!.dataProvider!.data! as Data
         for e in 0..<200 { for i in [e, 199 * 200 + e, e * 200, e * 200 + 199] { let v = Double(d[i * 4 + 3]) / 255; if v > 0.02 { worst["\(o.mode)", default: 0] = max(worst["\(o.mode)", default: 0], v) } } }
     }) } }

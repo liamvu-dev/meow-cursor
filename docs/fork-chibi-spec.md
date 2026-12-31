@@ -244,3 +244,18 @@ the worst furs is WCAG 5.5-9.5, and against the black starter fur
 1.04, so the approved form is visually unchanged while light/mid-fur
 templates get a defined eye. Template eye colours and user-picked eye
 colours are untouched. Not yet verified on a real Mac.
+
+## Sticker outline single source (2026-12-31)
+
+The approved desktop outline (ink 0.6pt + white border 2.6pt, fixed in
+pt so it doubles relative to the cat at 50% scale and halves at 200%)
+was only changed in Desktop.swift; Preview.cat, Sim, the behaviour
+harness and the perf checks still rendered the pre-fork 0.95/1.9pt, so
+the cover check tested a silhouette 0.35pt thinner per side than the
+shipped cat (sim_sticker_border.py). Rig.stickerInkPt/stickerBorderPt
+is now the single source for the desktop cat and everything that
+simulates it; panel/icon/readme art keeps its fixed-unit outline.
+Desktop pixels are unchanged; the harness is now honest, so a cover
+count change on the next Mac run is the check catching up, not a
+regression (worst chibi click clearance 0.096 units vs 0.055 outline
+at S=58 still leaves margin). Not yet verified on a real Mac.
