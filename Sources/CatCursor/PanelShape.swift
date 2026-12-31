@@ -149,7 +149,7 @@ struct ButtonSlider: View {
             SeamShape().stroke(Color(theme.soft, 0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 5]))
                 .frame(width: w, height: height).offset(x: Self.pad)
             YarnThread(shape: SeamShape(), width: 3).frame(width: max(0.1, abs(x - c)), height: height).offset(x: min(x, c)).opacity(abs(x - c) > 1 ? 1 : 0)
-            SewingButton(angle: (x - c) / 26).frame(width: Self.knob, height: Self.knob)
+            SewingButton(angle: Double(x - c) / 26).frame(width: Self.knob, height: Self.knob)
                 .shadow(color: .black.opacity(hover || grip != nil ? 0.32 : 0.18), radius: hover ? 4 : 1.5, y: hover ? 2 : 1)
                 .scaleEffect(hover || grip != nil ? 1.14 : 1).position(x: x, y: mid)
         }
