@@ -58,6 +58,17 @@ final class Brain {
     private var pointerVel = D2(0, 0)      // ground units/s, smoothed
     private var perceivedSmooth: D2?       // low-passed perceived pointer (locomotion goal)
     private var headLead: Float = 0, lean: Float = 0, leanVel: Float = 0
+    // Gaze/head tracking, decoupled from body locomotion (user
+    // 2026-12-31): eyes saccade to the cursor promptly, head turns
+    // faster than the body but with angular speed/acceleration caps
+    // and an anatomical over-shoulder limit, so a cursor behind the
+    // cat never snaps the head 180 degrees -- head reaches its limit,
+    // body turns underneath, relative angle unwinds.
+    private var gazeHeadYaw: Float = 0, gazeHeadYawVel: Float = 0
+    private var gazePitch: Float = 0, gazePitchVel: Float = 0
+    private var eyeYaw: Float = 0, eyeYawVel: Float = 0
+    private var eyePitch: Float = 0, eyePitchVel: Float = 0
+    private var gazeBearing: Float = -.pi / 4
     private var turnLean: Float = 0, turnLeanVel: Float = 0
     private var tailLag: Float = 0, tailLagVel: Float = 0
     private var crouch: Float = 0, crouchVel: Float = 0
@@ -152,6 +163,7 @@ final class Brain {
         let before = root
         follow(unit, raw)
         updateYaw(dt)
+        updateGaze(dt, unit)
         updateSecondary(dt)
         if simd_length(vel) > 0.5 { idle = 0; rest = 0 } // still chasing: rest clock starts on arrival
         updateGait(root - before, unit, raw)
@@ -432,10 +444,92 @@ final class Brain {
         if startT >= 0 { startT += Double(dt); if startT > 0.45 { startT = -1 } }
     }
 
+    /// How much gaze overrides the pose's authored head orientation.
+    private func gazeWeight() -> Float {
+        switch mode {
+        case .sleep, .roll, .dizzy, .purr: return 0
+        case .groom: return 0.2
+        case .lie: return 0.6
+        case .load: return 0.5
+        case .stretch: return wakeT >= 0 ? 0.7 : 0.4
+        default: return 1
+        }
+    }
+
+    private func updateGaze(_ dt: Float, _ unit: Double) {
+        guard dt > 0 else { return }
+        if mode == .sleep || mode == .roll || mode == .dizzy || mode == .purr {
+            // Eyes closed / spinning: gaze state freezes, eye offset
+            // decays; on wake the head lifts toward the cursor from
+            // wherever it was, at the capped rate.
+            eyeYaw += (0 - eyeYaw) * ease(dt, 0.08); eyePitch += (0 - eyePitch) * ease(dt, 0.08)
+            eyeYawVel = 0; eyePitchVel = 0; gazeHeadYawVel = 0; gazePitchVel = 0
+            return
+        }
+        let delta = groundDelta(pointer - root, unit)
+        let dist = simd_length(delta)
+        if dist > 0.18 { gazeBearing = Float(atan2(delta.y, delta.x)) }
+        // Head relative yaw: clamp to over-shoulder limit +-115 deg.
+        // Cats can turn the head far, but a face pointing straight
+        // back through the body reads broken; body catches up instead.
+        let relTarget = max(-2.0, min(2.0, wrapPi(gazeBearing - yaw)))
+        let err = relTarget - gazeHeadYaw
+        // Behind-the-back turns a bit slower than front tracking.
+        var rateCap: Float = abs(wrapPi(gazeBearing - yaw)) > 1.6 ? 3.0 : 4.5
+        if mode == .lie { rateCap = min(rateCap, 1.8) }
+        if settled, abs(err) < 0.01 {
+            gazeHeadYaw = relTarget; gazeHeadYawVel = 0
+        } else {
+            let desiredVel = max(-rateCap, min(rateCap, err / 0.09))
+            let dv = max(-22 * dt, min(22 * dt, desiredVel - gazeHeadYawVel))
+            gazeHeadYawVel += dv
+            gazeHeadYaw += gazeHeadYawVel * dt
+            if gazeHeadYaw > 2.0 { gazeHeadYaw = 2.0; gazeHeadYawVel = min(gazeHeadYawVel, 0) }
+            if gazeHeadYaw < -2.0 { gazeHeadYaw = -2.0; gazeHeadYawVel = max(gazeHeadYawVel, 0) }
+        }
+        // Pitch: look down at a near cursor, level at a far one.
+        let pitchTarget = max(-0.5, min(0.4, Float(-0.45 * atan2(0.66, max(dist, 0.3)))))
+        let pErr = pitchTarget - gazePitch
+        if settled, abs(pErr) < 0.01 {
+            gazePitch = pitchTarget; gazePitchVel = 0
+        } else {
+            let desiredVel = max(-3.0, min(3.0, pErr / 0.10))
+            let dv = max(-18 * dt, min(18 * dt, desiredVel - gazePitchVel))
+            gazePitchVel += dv
+            gazePitch = max(-0.55, min(0.45, gazePitch + gazePitchVel * dt))
+        }
+        // Eyes: saccade-like, prompt but not teleporting; residual
+        // bearing after head orientation, clamped to eye travel.
+        let eyeTarget = max(-0.5, min(0.5, wrapPi(gazeBearing - yaw - gazeHeadYaw)))
+        let eErr = eyeTarget - eyeYaw
+        if settled, abs(eErr) < 0.005 {
+            eyeYaw = eyeTarget; eyeYawVel = 0
+        } else {
+            let desiredVel = max(-12.0, min(12.0, eErr / 0.045))
+            let dv = max(-160 * dt, min(160 * dt, desiredVel - eyeYawVel))
+            eyeYawVel += dv
+            eyeYaw = max(-0.5, min(0.5, eyeYaw + eyeYawVel * dt))
+        }
+        let eyePTarget = max(-0.35, min(0.35, pitchTarget - gazePitch))
+        let epErr = eyePTarget - eyePitch
+        if settled, abs(epErr) < 0.005 {
+            eyePitch = eyePTarget; eyePitchVel = 0
+        } else {
+            let desiredVel = max(-10.0, min(10.0, epErr / 0.045))
+            let dv = max(-140 * dt, min(140 * dt, desiredVel - eyePitchVel))
+            eyePitchVel += dv
+            eyePitch = max(-0.35, min(0.35, eyePitch + eyePitchVel * dt))
+        }
+    }
+
     private func applySecondary(_ p: inout Pose) {
-        let rest: Float = [.sit, .groom, .lie, .sleep].contains(mode) ? 0.3 : 1
-        p.headYaw += headLead * rest
-        p.lookY += headLead * 0.02 * rest
+        let w = gazeWeight()
+        if w > 0 {
+            p.headYaw = lerp(p.headYaw, gazeHeadYaw, w)
+            p.headPitch = lerp(p.headPitch, gazePitch, w * 0.85)
+            p.lookY += eyeYaw * 0.06 * w
+            p.lookZ += eyePitch * 0.05 * w
+        }
         p.roll += turnLean
         p.chest.x -= lean * 0.35; p.head.x -= lean * 0.5; p.hip.x += lean * 0.15
         p.hip.z -= crouch * 0.035; p.chest.z -= crouch * 0.05; p.head.z -= crouch * 0.04
@@ -514,7 +608,13 @@ final class Brain {
             else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
             if sin(target) > 0.52 { target = (facingRight ? 30 : 150) * .pi / 180 }
         case .move, .pawL, .pawR, .meow:
-            if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
+            // Cursor close and well off-axis (circling the cat): turn
+            // the body to face it instead of only following velocity,
+            // so the head is not left pinned at its over-shoulder
+            // limit while gaze falls behind.
+            if simd_length(goalDelta) < 1.0, abs(wrapPi(gazeBearing - yaw)) > 0.8 {
+                target = gazeBearing
+            } else if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
             else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
             else if idle > Brain.lookAway { target = quarter * .pi / 180 }
         default:
@@ -593,9 +693,12 @@ final class Brain {
         // backOff changes (lie/sleep shuffle), never from yaw feedback.
         if anchorPointer == nil, press == nil, playing == nil, wakeT < 0,
            mode == .move || mode == .meow {
-            if insideBody {
+            if insideBody, simd_length(pointerVel) < 1.2 {
+                // Only a slow/stopped pointer on the body anchors the
+                // retreat; a fast sweep through the body must not lock
+                // the facing while the cat is chasing around it.
                 anchorPointer = pointer; anchorYaw = yaw; settled = false
-            } else if idle > 0.25, dist < 1.2 {
+            } else if simd_length(pointerVel) < 0.2, dist < 1.2 {
                 anchorPointer = pointer
                 anchorYaw = dist > 0.10 ? Float(atan2(goalDelta.y, goalDelta.x)) : yaw
                 settled = false
@@ -608,7 +711,8 @@ final class Brain {
             if insideBody, press == nil { anchor = pointer; anchorPointer = pointer }
             let pointerMoved = simd_distance(pointer, anchor)
             let pressFar = press != nil && dist > 0.35
-            if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging {
+            if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging
+                || simd_length(pointerVel) > 2.5 {
                 anchorPointer = nil; settled = false
             } else {
                 goal = anchor - offset(anchorYaw) * unit

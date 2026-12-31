@@ -155,7 +155,11 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
    ~0.14 s after click with wind-up.
 9. Trajectory plots (mouse vs cat) inspected: smooth arcs, lag
    behind fast pointer, catch-up at own speed.
-10. Stationary pointer = stationary cat. Once arrived, root, yaw and
+10. Gaze: eyes/head always track the cursor while awake, decoupled
+    from body speed. Head relative yaw within +-115 deg, head angular
+    velocity <= 4.5 rad/s (<= 3.0 turning to behind), settled gaze
+    error ~0, circling-cursor mean error < 20 deg at test radii.
+11. Stationary pointer = stationary cat. Once arrived, root, yaw and
     velocity are exactly 0 (no drift/orbit/hunting, legs stopped);
     only breathing (~0.003 u), blink, tail micro-sway (~0.035 rad)
     and the deliberate idle timeline (sit 4 s, groom 9 s, lie 16 s,
@@ -209,3 +213,32 @@ trajectories).
 Web demo logic mirrors Swift; user feel-tests on web before Mac
 install. Linux cannot verify Mac build/feel — CI + user Mac test
 remain the final gate.
+
+## Gaze/head tracking (2026-12-31, user requirement)
+
+Eyes and head always face the cursor while the mouse moves, even
+though the body is slower. Before: head was only a turn-lead offset
+(max 0.5 rad, angular velocity measured 7.7 rad/s), settled gaze
+error ~27 deg, eye offset negligible (lookY <= 0.01).
+
+Now: gaze state decoupled from locomotion. Eyes saccade (rate cap
+12 rad/s, accel 160, residual clamp +-0.5 rad, lookY/lookZ offsets).
+Head yaw rate cap 4.5 rad/s front / 3.0 rad/s when the cursor is
+behind, angular accel 22, relative yaw clamp +-2.0 rad (115 deg
+over-shoulder; a face pointing straight back through the body reads
+broken), pitch clamp -0.55..0.45 (down at near cursor, level far).
+Cursor behind: head turns to its limit at the slower cap, body
+turns underneath (close + off-axis body faces the cursor), relative
+angle unwinds -- no 180-degree snap. Sleep/roll/dizzy/purr freeze
+gaze (eyes closed/spinning); groom weight 0.2, lie 0.6, wake stretch
+0.7 so the head lifts toward the cursor. Settled: gaze snaps the
+last <0.01 rad and locks, head exactly still.
+
+Measured (node, `test_gaze.js`): behind-jump gaze reacquired
+(<15 deg) 0.42 s after jump, error 0.0 deg settled, max head
+velocity 4.5 rad/s, max relative yaw 1.44 rad in that scenario;
+circling cursor mean gaze error 0.5 deg (r=3 u, 1.2 rad/s),
+4.4 deg (r=1.5 u, 2.5 rad/s), 0.3 deg (r=5 u, 0.7 rad/s); body
+speed/yaw caps intact. Anchor speed gate added: a fast sweep
+through the body no longer locks facing (only slow/stopped pointer
+on the body anchors the retreat).
