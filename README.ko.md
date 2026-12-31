@@ -8,9 +8,11 @@
 
 마우스를 움직이면 고양이가 따라 달리고, 클릭하면 앞발로 톡 쳐요. 화살표 대신 빨간 레이저 점이 보이고, 그 점이 있는 곳이 클릭돼요.
 
-**[Mac용 다운로드](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4.zip)** · macOS 14 이상, Apple Silicon · [설치 방법](#mac에-설치)
+**이 포크**는 Mac용 고양이를 둥글고 머리가 큰 치비 고양이(기본값은 새까만 몸, 두꺼운 흰 스티커 테두리, 동그란 눈)로 다시 그리고, 짧은 다리에 맞게 동작도 다시 맞췄어요. 원본과 다른 점은 [FORK.md](FORK.md)를 보세요. 이 포크는 아직 내려받을 릴리스가 없으니, 아래 방법대로 Mac용 앱을 소스에서 빌드하세요. 저장소 안의 Windows용은 원본 그대로예요.
 
-**[Windows용 다운로드](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4-Windows-x64.zip)** · 64비트 Windows 11 · [설치 방법](#windows에-설치)
+**Mac:** macOS 14 이상, Apple Silicon이나 Intel 모두 가능 · [설치 방법](#mac에-설치)
+
+**Windows(원본 그대로):** 64비트 Windows 11 · [설치 방법](#windows에-설치)
 
 ![삼색 고양이가 바탕화면에서 기지개를 켜고, 버튼을 누르고, 털실을 굴리고, 하트를 띄우고, 마지막에 앉아서 앞발을 핥는 모습](docs/images/readme/hero.gif)
 
@@ -116,17 +118,7 @@
 
 ## Mac에 설치
 
-macOS 14 이상과 Apple Silicon Mac이 필요해요.
-
-1. [Releases](https://github.com/ang09356684/meow-cursor/releases/latest)에서 `Meow-Cursor-….zip`을 내려받아 압축을 풀고, 앱을 ‘응용 프로그램’으로 끌어다 놓으세요.
-2. 앱을 여세요. Apple의 공증을 받지 않아서 처음에는 macOS가 막아요.
-3. ‘시스템 설정 → 개인정보 보호 및 보안’에서 아래로 스크롤해 ‘그래도 열기’를 누르세요. 한 번만 하면 돼요.
-
-처음 열면 포인터가 삼색 고양이로 바뀌고, 첫 고양이를 고르는 화면이 나와요. 일시 정지, 고양이 바꾸기, 종료는 메뉴 막대의 고양이 얼굴에서 해요. 종료하면 원래 포인터로 돌아와요.
-
-그다음부터는 로그인할 때마다 고양이가 자동으로 나타나요. 원하지 않으면 메뉴 막대의 고양이 얼굴을 누르고 ‘자동 시작’을 끄거나, ‘동작’ 페이지 오른쪽 아래에서 끄세요.
-
-직접 빌드할 수도 있어요. 1분쯤 걸리고, Xcode나 Command Line Tools(`xcode-select --install`)가 필요해요.
+macOS 14 이상이 필요해요. 이 포크는 아직 빌드된 다운로드가 없으니 직접 빌드하세요. 1분쯤 걸리고, Xcode나 Command Line Tools(`xcode-select --install`)가 필요해요.
 
 ```bash
 # 이 저장소 폴더에서
@@ -134,11 +126,17 @@ scripts/build.sh
 open "dist/Meow Cursor.app"
 ```
 
+`scripts/build.sh`는 universal 앱(Apple Silicon + Intel)을 빌드하고, `dist/`에 공유할 수 있는 zip도 남겨요. 내 Mac 아키텍처만 빌드하려면 `MEOW_NATIVE=1`을 설정하세요. 앱을 남기려면 `dist/Meow Cursor.app`을 ‘응용 프로그램’으로 끌어다 놓으세요. 공증을 받지 않아 처음에 macOS가 막으면 ‘시스템 설정 → 개인정보 보호 및 보안’에서 아래로 스크롤해 ‘그래도 열기’를 누르세요. 한 번만 하면 돼요.
+
+처음 열면 포인터가 새까만 치비 고양이로 바뀌고, 첫 고양이를 고르는 화면이 나와요. 일시 정지, 고양이 바꾸기, 종료는 메뉴 막대의 고양이 얼굴에서 해요. 종료하면 원래 포인터로 돌아와요.
+
+그다음부터는 로그인할 때마다 고양이가 자동으로 나타나요. 원하지 않으면 메뉴 막대의 고양이 얼굴을 누르고 ‘자동 시작’을 끄거나, ‘동작’ 페이지 오른쪽 아래에서 끄세요.
+
 ## Windows에 설치
 
 64비트 Windows 11이 필요하고, 따로 설치할 것은 없어요. Windows 10에서도 될 것 같지만 아직 아무도 해 보지 않았어요.
 
-1. [Releases](https://github.com/ang09356684/meow-cursor/releases)에서 `Meow-Cursor-…-Windows-x64.zip`을 내려받아, 파일을 마우스 오른쪽 버튼으로 누르고 압축을 모두 푸세요.
+1. [원본 Releases](https://github.com/ang09356684/meow-cursor/releases)에서 `Meow-Cursor-…-Windows-x64.zip`을 내려받아(Windows용은 원본 그대로이고 이 포크에서는 바꾸지 않았어요), 파일을 마우스 오른쪽 버튼으로 누르고 압축을 모두 푸세요.
 2. 압축을 푼 폴더를 열고 `MeowCursor.exe`를 두 번 클릭하세요.
 3. 코드 서명이 없어서 처음에는 Windows 경고가 나와요. ‘Windows의 PC 보호’라고 나오면 ‘추가 정보’를 누른 다음 ‘실행’을 누르세요. 게시자를 확인할 수 없다고 나오면 ‘실행’을 누르세요.
 
@@ -214,7 +212,7 @@ Mac 버전은 Swift와 AppKit, SwiftUI, Metal로 만들었고 외부 패키지�
 | Windows 버전 | [docs/09_mac_windows.md](docs/09_mac_windows.md) |
 
 ```bash
-scripts/check.sh std       # 동작과 화면 검사
+scripts/check.sh       # 동작과 화면 검사 (chibi std max min)
 scripts/check/panel.sh     # 제어판 검사
 scripts/readme.sh          # 이 페이지의 그림 다시 만들기(ffmpeg 필요)
 ```

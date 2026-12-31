@@ -8,9 +8,11 @@
 
 你移動滑鼠，貓就跟著跑；你點一下，牠就伸手拍一下。原本的箭頭會變成紅色雷射點，雷射點在哪裡，就會點到哪裡。
 
-**[下載 Mac 版](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4.zip)** · 需要 macOS 14 以上、Apple 晶片 · [安裝步驟](#安裝-mac-版)
+**這個 fork** 把 Mac 版的貓重畫成圓滾滾、大頭的 chibi 貓（預設純黑、粗白貼紙邊、圓環眼），動作也照短腿重新調過。與上游的差異見 [FORK.md](FORK.md)。這個 fork 目前還沒有 release 下載，請照下面從原始碼編譯 Mac 版。repo 裡的 Windows 版仍是上游原形。
 
-**[下載 Windows 版](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4-Windows-x64.zip)** · 需要 64 位元的 Windows 11 · [安裝步驟](#安裝-windows-版)
+**Mac：**需要 macOS 14 以上，Apple 晶片或 Intel 都可以 · [安裝步驟](#安裝-mac-版)
+
+**Windows（上游原形）：**需要 64 位元的 Windows 11 · [安裝步驟](#安裝-windows-版)
 
 ![三花貓在桌面上伸懶腰、按按鈕、推毛線球、冒愛心，最後坐下來舔手](docs/images/readme/hero.gif)
 
@@ -116,17 +118,7 @@
 
 ## 安裝 Mac 版
 
-需要 macOS 14 以上，以及 Apple 晶片的 Mac。
-
-1. 到 [Releases](https://github.com/ang09356684/meow-cursor/releases/latest) 下載 `Meow-Cursor-….zip`，解壓縮後把 app 拖進「應用程式」。
-2. 打開 app。它沒有經過 Apple 公證，所以第一次會被 macOS 擋下來。
-3. 到「系統設定 → 隱私權與安全性」，往下捲，按「強制打開」。這個步驟只要做一次。
-
-第一次打開時，指標會變成一隻三花貓，並請你選第一隻貓。想暫停、換貓或結束，點選單列的貓臉就可以。結束後，原本的指標就會回來。
-
-之後每次登入，貓都會自動出現。不需要的話，從選單列的貓臉取消「開機自動啟動」，或到控制面板「試試動作」頁的右下角關掉。
-
-也可以自己編譯，大約一分鐘，需要 Xcode 或 Command Line Tools（`xcode-select --install`）：
+需要 macOS 14 以上。這個 fork 目前還沒有預先編譯好的下載，請自己編譯，大約一分鐘，需要 Xcode 或 Command Line Tools（`xcode-select --install`）：
 
 ```bash
 # 在這個 repo 的資料夾裡
@@ -134,11 +126,17 @@ scripts/build.sh
 open "dist/Meow Cursor.app"
 ```
 
+`scripts/build.sh` 會編譯 universal app（Apple 晶片 + Intel），並在 `dist/` 留一份可以分享的 zip。只想編譯自己 Mac 的架構，設 `MEOW_NATIVE=1`。想保留 app，把 `dist/Meow Cursor.app` 拖進「應用程式」。如果 macOS 第一次因為沒有公證而擋下來，到「系統設定 → 隱私權與安全性」，往下捲，按「強制打開」。這個步驟只要做一次。
+
+第一次打開時，指標會變成一隻純黑的 chibi 貓，並請你選第一隻貓。想暫停、換貓或結束，點選單列的貓臉就可以。結束後，原本的指標就會回來。
+
+之後每次登入，貓都會自動出現。不需要的話，從選單列的貓臉取消「開機自動啟動」，或到控制面板「試試動作」頁的右下角關掉。
+
 ## 安裝 Windows 版
 
 需要 64 位元的 Windows 11，不用另外安裝其他東西。Windows 10 應該也能用，但還沒有人試過。
 
-1. 到 [Releases](https://github.com/ang09356684/meow-cursor/releases) 下載 `Meow-Cursor-…-Windows-x64.zip`，在檔案上按右鍵，選「解壓縮全部」。
+1. 到 [上游 Releases](https://github.com/ang09356684/meow-cursor/releases) 下載 `Meow-Cursor-…-Windows-x64.zip`（Windows 版是上游原形，這個 fork 沒有改），在檔案上按右鍵，選「解壓縮全部」。
 2. 打開解壓縮後的資料夾，連按兩下 `MeowCursor.exe`。
 3. 它沒有數位簽章，所以第一次會跳出警告。看到「Windows 已保護您的電腦」，按「其他資訊」，再按「仍要執行」；看到「無法確認發行者」，按「執行」。
 
@@ -212,7 +210,7 @@ Mac 版用 Swift、AppKit、SwiftUI 和 Metal 寫成，沒有用第三方套件�
 | Windows 版 | [docs/09_mac_windows.md](docs/09_mac_windows.md) |
 
 ```bash
-scripts/check.sh std       # 動作和畫面檢查
+scripts/check.sh       # 動作和畫面檢查 (chibi std max min)
 scripts/check/panel.sh     # 控制面板檢查
 scripts/readme.sh          # 重做這一頁的圖（需要 ffmpeg）
 ```

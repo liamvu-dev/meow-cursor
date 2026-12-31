@@ -8,9 +8,11 @@ Crea tu propio gato con los colores, las manchas y la forma que quieras, o elige
 
 Mueve el ratón y el gato corre detrás. Haz clic y da un toque con la pata. En lugar de la flecha verás un punto láser rojo: donde está el punto, ahí haces clic.
 
-**[Descargar para Mac](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4.zip)** · macOS 14 o posterior, chip de Apple · [Cómo instalarlo](#instalación-en-mac)
+**Este fork** redibuja el gato de Mac como un gato chibi redondo y cabezón (negro liso por defecto, borde blanco grueso de pegatina, ojos de anillo) y reajusta sus gestos para las patas cortas. Mira [FORK.md](FORK.md) para ver en qué se diferencia del original. Este fork aún no tiene descarga: compila la app de Mac desde el código, abajo. La versión de Windows de este repositorio sigue siendo la original.
 
-**[Descargar para Windows](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4-Windows-x64.zip)** · Windows 11 de 64 bits · [Cómo instalarlo](#instalación-en-windows)
+**Mac:** macOS 14 o posterior, chip de Apple o Intel · [Cómo instalarlo](#instalación-en-mac)
+
+**Windows (versión original):** Windows 11 de 64 bits · [Cómo instalarlo](#instalación-en-windows)
 
 ![Un gato calicó se estira en el escritorio, pulsa un botón, hace rodar un ovillo, suelta corazones y al final se sienta a lamerse la pata](docs/images/readme/hero.gif)
 
@@ -116,17 +118,7 @@ Abre el panel de control desde la cara del gato. En un Mac está en la barra de 
 
 ## Instalación en Mac
 
-Necesitas macOS 14 o posterior y un Mac con chip de Apple.
-
-1. Descarga `Meow-Cursor-….zip` desde [Releases](https://github.com/ang09356684/meow-cursor/releases/latest), descomprímelo y arrastra la app a Aplicaciones.
-2. Abre la app. No está certificada por Apple, así que macOS la bloquea la primera vez.
-3. Ve a Ajustes del Sistema → Privacidad y seguridad, baja y haz clic en «Abrir igualmente». Solo tienes que hacerlo una vez.
-
-La primera vez que la abres, el puntero se convierte en un gato calicó y la app te pide que elijas tu primer gato. Para pausar, cambiar de gato o salir, haz clic en la cara del gato en la barra de menús. Al salir vuelve tu puntero normal.
-
-A partir de entonces, el gato aparece solo cada vez que inicias sesión. Si no lo quieres, haz clic en la cara del gato en la barra de menús y desmarca «Inicio automático», o desactívalo abajo a la derecha en la página «Gestos».
-
-También puedes compilarla tú en un minuto más o menos, con Xcode o las Command Line Tools (`xcode-select --install`):
+Necesitas macOS 14 o posterior. Este fork aún no tiene descarga compilada, así que compílala tú en un minuto más o menos, con Xcode o las Command Line Tools (`xcode-select --install`):
 
 ```bash
 # en la carpeta de este repositorio
@@ -134,11 +126,17 @@ scripts/build.sh
 open "dist/Meow Cursor.app"
 ```
 
+`scripts/build.sh` compila una app universal (chip de Apple + Intel) y deja también un zip para compartir en `dist/`. Si solo quieres compilar para la arquitectura de tu Mac, pon `MEOW_NATIVE=1`. Para quedarte la app, arrastra `dist/Meow Cursor.app` a Aplicaciones. Si macOS la bloquea la primera vez porque no está certificada, ve a Ajustes del Sistema → Privacidad y seguridad, baja y haz clic en «Abrir igualmente». Solo tienes que hacerlo una vez.
+
+La primera vez que la abres, el puntero se convierte en un gato chibi negro liso y la app te pide que elijas tu primer gato. Para pausar, cambiar de gato o salir, haz clic en la cara del gato en la barra de menús. Al salir vuelve tu puntero normal.
+
+A partir de entonces, el gato aparece solo cada vez que inicias sesión. Si no lo quieres, haz clic en la cara del gato en la barra de menús y desmarca «Inicio automático», o desactívalo abajo a la derecha en la página «Gestos».
+
 ## Instalación en Windows
 
 Necesitas Windows 11 de 64 bits, y no hace falta instalar nada más. En Windows 10 también debería funcionar, pero nadie lo ha probado todavía.
 
-1. Descarga `Meow-Cursor-…-Windows-x64.zip` desde [Releases](https://github.com/ang09356684/meow-cursor/releases), haz clic derecho en el archivo y elige «Extraer todo».
+1. Descarga `Meow-Cursor-…-Windows-x64.zip` desde las [Releases del original](https://github.com/ang09356684/meow-cursor/releases) (la versión de Windows es la original, sin cambios en este fork), haz clic derecho en el archivo y elige «Extraer todo».
 2. Abre la carpeta extraída y haz doble clic en `MeowCursor.exe`.
 3. La app no tiene firma digital, así que Windows te avisa la primera vez. Si dice «Windows protegió su PC», haz clic en «Más información» y luego en «Ejecutar de todas formas». Si dice que no se puede comprobar quién la publica, haz clic en «Ejecutar».
 
@@ -214,7 +212,7 @@ La documentación está en chino tradicional.
 | Versión para Windows | [docs/09_mac_windows.md](docs/09_mac_windows.md) |
 
 ```bash
-scripts/check.sh std       # comprueba los gestos y el dibujo
+scripts/check.sh       # comprueba los gestos y el dibujo (chibi std max min)
 scripts/check/panel.sh     # comprueba el panel de control
 scripts/readme.sh          # rehace las imágenes de esta página (necesita ffmpeg)
 ```

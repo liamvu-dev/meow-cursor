@@ -8,9 +8,11 @@
 
 マウスを動かすと、ねこが追いかけて走ります。クリックすると、前足でタッチします。矢印の代わりに赤いレーザーの点が表示され、その点の位置がクリックされます。
 
-**[Mac 版をダウンロード](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4.zip)** · macOS 14 以降、Apple シリコン · [インストール方法](#mac-版のインストール)
+**このフォーク**では、Mac 版のねこを丸くて頭の大きなちびねこ（デフォルトは真っ黒、太い白のステッカー縁、輪っかの目）に描き直し、短い足に合わせて動きも調整しています。上流との違いは [FORK.md](FORK.md) を見てください。このフォークにはまだダウンロードできるリリースがないため、下の手順で Mac 版をソースからビルドしてください。リポジトリ内の Windows 版は上流のままです。
 
-**[Windows 版をダウンロード](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4-Windows-x64.zip)** · 64 ビットの Windows 11 · [インストール方法](#windows-版のインストール)
+**Mac：**macOS 14 以降、Apple シリコンでも Intel でも可 · [インストール方法](#mac-版のインストール)
+
+**Windows（上流のまま）：**64 ビットの Windows 11 · [インストール方法](#windows-版のインストール)
 
 ![三毛猫がデスクトップで伸びをし、ボタンを押し、毛糸玉を転がし、ハートを浮かべ、最後に座って前足をなめる様子](docs/images/readme/hero.gif)
 
@@ -116,17 +118,7 @@
 
 ## Mac 版のインストール
 
-macOS 14 以降と、Apple シリコンの Mac が必要です。
-
-1. [Releases](https://github.com/ang09356684/meow-cursor/releases/latest) から `Meow-Cursor-….zip` をダウンロードし、解凍したアプリを「アプリケーション」に入れます。
-2. アプリを開きます。Apple の公証を受けていないため、初回は macOS にブロックされます。
-3. 「システム設定 → プライバシーとセキュリティ」を下にスクロールし、「このまま開く」をクリックします。この操作は一度だけです。
-
-初めて開くと、ポインタが三毛猫になり、最初のねこを選ぶ画面が出ます。一時停止、ねこの切り替え、終了は、メニューバーのねこの顔から行います。終了すると元のポインタに戻ります。
-
-その後は、ログインするたびにねこが自動で現れます。不要な場合は、メニューバーのねこの顔から「自動で起動」のチェックを外すか、「うごき」ページの右下でオフにします。
-
-自分でビルドすることもできます。1 分ほどで終わります。Xcode または Command Line Tools（`xcode-select --install`）が必要です。
+macOS 14 以降が必要です。このフォークにはまだビルド済みダウンロードがないため、自分でビルドしてください。1 分ほどで終わります。Xcode または Command Line Tools（`xcode-select --install`）が必要です。
 
 ```bash
 # このリポジトリのフォルダで
@@ -134,11 +126,17 @@ scripts/build.sh
 open "dist/Meow Cursor.app"
 ```
 
+`scripts/build.sh` は universal アプリ（Apple シリコン + Intel）をビルドし、`dist/` に共有できる zip も残します。自分の Mac のアーキテクチャだけビルドしたい場合は `MEOW_NATIVE=1` を設定してください。アプリを残すには `dist/Meow Cursor.app` を「アプリケーション」に入れます。公証を受けていないため初回に macOS にブロックされたら、「システム設定 → プライバシーとセキュリティ」を下にスクロールし、「このまま開く」をクリックします。この操作は一度だけです。
+
+初めて開くと、ポインタが真っ黒なちびねこになり、最初のねこを選ぶ画面が出ます。一時停止、ねこの切り替え、終了は、メニューバーのねこの顔から行います。終了すると元のポインタに戻ります。
+
+その後は、ログインするたびにねこが自動で現れます。不要な場合は、メニューバーのねこの顔から「自動で起動」のチェックを外すか、「うごき」ページの右下でオフにします。
+
 ## Windows 版のインストール
 
 64 ビットの Windows 11 が必要です。ほかにインストールするものはありません。Windows 10 でも動くはずですが、まだ誰も試していません。
 
-1. [Releases](https://github.com/ang09356684/meow-cursor/releases) から `Meow-Cursor-…-Windows-x64.zip` をダウンロードし、右クリックして「すべて展開」を選びます。
+1. [上流の Releases](https://github.com/ang09356684/meow-cursor/releases) から `Meow-Cursor-…-Windows-x64.zip` をダウンロードし（Windows 版は上流のままで、このフォークでは変更していません）、右クリックして「すべて展開」を選びます。
 2. 展開したフォルダを開き、`MeowCursor.exe` をダブルクリックします。
 3. コード署名がないため、初回は Windows の警告が出ます。「Windows によって PC が保護されました」と表示されたら、「詳細情報」をクリックし、「実行」をクリックします。「発行元を確認できませんでした」と表示されたら、「実行」をクリックします。
 
@@ -214,7 +212,7 @@ Mac 版は Swift、AppKit、SwiftUI、Metal で書かれ、外部パッケージ
 | Windows 版 | [docs/09_mac_windows.md](docs/09_mac_windows.md) |
 
 ```bash
-scripts/check.sh std       # 動きと描画の検査
+scripts/check.sh       # 動きと描画の検査 (chibi std max min)
 scripts/check/panel.sh     # コントロールパネルの検査
 scripts/readme.sh          # このページの画像を作り直す（ffmpeg が必要）
 ```
