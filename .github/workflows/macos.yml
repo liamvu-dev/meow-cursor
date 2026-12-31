@@ -40,8 +40,22 @@ jobs:
       # (167b788) failed inside the combined step and the public API
       # only showed the step name, so it was impossible to tell a
       # Swift compile error from a lipo/slice failure without logs.
+      # On failure, re-emit the log tail as ::error:: annotations: job
+      # logs need auth, but check-run annotations are readable through
+      # the public API, and run 12's failure annotation was only
+      # "Process completed with exit code 1" (checked 2026-12-31).
       - name: Build universal release
-        run: swift build -c release --arch arm64 --arch x86_64
+        run: |
+          set -o pipefail
+          swift build -c release --arch arm64 --arch x86_64 2>&1 | tee /tmp/build.log || {
+            grep -E "error:|warning:" /tmp/build.log | tail -n 20 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            tail -n 5 /tmp/build.log | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            exit 1
+          }
       - name: Verify universal slices
         run: |
           BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/CatCursor"
@@ -55,7 +69,14 @@ jobs:
       # dropping it now is what actually proves the harness. check.sh exits
       # nonzero on unknown NGs (known ones pass).
       - name: Behavior check (chibi)
-        run: scripts/check.sh chibi
+        run: |
+          set -o pipefail
+          scripts/check.sh chibi 2>&1 | tee /tmp/check.log || {
+            grep -iE "error|fail|NG" /tmp/check.log | tail -n 20 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            exit 1
+          }
       # .build is a hidden directory and upload-artifact v4 skips hidden
       # files by default, which left mac-check empty on the first runs.
       - uses: actions/upload-artifact@v4
