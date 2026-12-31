@@ -62,7 +62,7 @@ PLIST
 plutil -lint -s "$NEW/Contents/Info.plist"
 
 echo "3/5 圖示"
-# 要用自己的貓重做：CatCursor --cats <資料夾> --panel-shot x.iconset，再 iconutil -c icns x.iconset -o assets/AppIcon.icns
+# 重做 fork 圖示（黑貓+三花 template）：scripts/icon.sh；用自己的貓：CatCursor --cats <資料夾> --panel-shot x.iconset，再 iconutil -c icns x.iconset -o assets/AppIcon.icns
 cp "$ROOT/assets/AppIcon.icns" "$NEW/Contents/Resources/"
 
 echo "4/5 簽章"

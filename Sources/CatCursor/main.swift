@@ -54,6 +54,13 @@ if let dir = arg("--sim") {
     for c in cats { Sim.run(renderer: renderer, coat: c, outDir: dir) }
     exit(0)
 }
+if let path = arg("--icon") {
+    // fork app icon: fixed templates (black starter + calico), never the user's own cats,
+    // so assets/AppIcon.icns regenerates identically on any machine (scripts/icon.sh)
+    let iconCats = ["black", "calico"].compactMap { id in CoatTemplates.all.first { $0.id == id } }
+    MainActor.assumeIsolated { PanelIcon.write(cats: iconCats, renderer: renderer, to: path) }
+    exit(0)
+}
 if let path = arg("--panel-shot") {
     ControlPanel.snapshot(cats: cats, renderer: renderer, to: path)
     exit(0)
