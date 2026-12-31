@@ -21,9 +21,10 @@ concurrency:
 
 jobs:
   build:
-    # Pinned, not macos-latest: runs 3/4 (3f2e75d) sat queued 15 min and
-    # were cancelled without ever getting a runner.
-    runs-on: macos-14
+    # Pinned to macos-15: runs 3/4 (3f2e75d) on macos-latest sat queued
+    # 15 min and were cancelled runnerless (arm64 capacity notice), and
+    # macos-14 is retired ("configuration not supported", runs 5/6).
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
