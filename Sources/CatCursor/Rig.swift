@@ -88,12 +88,20 @@ struct Rig {
         if longer.z > 0 { p.chest.z += longer.z } else { p.hip.z -= longer.z }
         let dHip = p.hip - source.hip, dChest = p.chest - source.chest, free = 1 - clamp01(p.pin)
         // 腳掌：踩地的不動，舉起來的跟著身體；胖的貓腳站開一點。最後才照 pawTurn 轉，不同體型踏步時才都不會滑
-        func paw(_ q: V3, _ d: V3, _ free: Float, _ side: Float, _ turn: Float) -> V3 {
-            let v = q + V3(d.x, d.y + side * 0.04 * (W - 1) * free, d.z * smooth(0.10, 0.35, q.z) * free)
+        // Thick legs (fork legThick 2.0) sink authored ground paws
+        // below the floor: paw centre z 0.045 minus radius
+        // 0.041/0.045*TH = -0.037/-0.045 at TH 2 (harness ground NG).
+        // Raise an upright paw centre to its own radius so the toe
+        // rests on the ground; TH 1 is unchanged (radius <= pawZ).
+        // Rolled/pitched poses (roll, dizzy fall) keep authored paws.
+        let pawLevel = (1 - smooth(0.25, 0.6, abs(p.roll))) * (1 - smooth(0.2, 0.5, abs(p.pitch)))
+        func paw(_ q: V3, _ d: V3, _ free: Float, _ side: Float, _ turn: Float, _ radius: Float) -> V3 {
+            var v = q + V3(d.x, d.y + side * 0.04 * (W - 1) * free, d.z * smooth(0.10, 0.35, q.z) * free)
+            if v.z < radius { v.z = lerp(v.z, radius, pawLevel) }
             return V3(v.x * cos(turn) - v.y * sin(turn), v.x * sin(turn) + v.y * cos(turn), v.z)
         }
-        p.pawFL = paw(p.pawFL, dChest, free, 1, p.pawTurn[0]); p.pawFR = paw(p.pawFR, dChest, free, -1, p.pawTurn[1])
-        p.pawHL = paw(p.pawHL, dHip, 1, 1, p.pawTurn[2]); p.pawHR = paw(p.pawHR, dHip, 1, -1, p.pawTurn[3])
+        p.pawFL = paw(p.pawFL, dChest, free, 1, p.pawTurn[0], 0.041 * TH); p.pawFR = paw(p.pawFR, dChest, free, -1, p.pawTurn[1], 0.041 * TH)
+        p.pawHL = paw(p.pawHL, dHip, 1, 1, p.pawTurn[2], 0.045 * TH); p.pawHR = paw(p.pawHR, dHip, 1, -1, p.pawTurn[3], 0.045 * TH)
         // 脖子拉長一點，後頸的花紋才不會被頭擋住；縮成球時不拉。頭變大時也往外移，下巴才不會埋進胸口
         let neckDir = simd_normalize(source.head - source.chest + V3(1e-4, 0, 0))
         let neck = neckDir * (0.045 * clamp01(1 - g * 12) + 0.35 * (N - 1) + 0.12 * (H - 1))

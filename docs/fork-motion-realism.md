@@ -103,7 +103,7 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Max walk | 2.4 u/s (209 pt/s) | ~walk/trot boundary ratio, snappier than literal scale |
 | Max run | 6.2 u/s (539 pt/s), hard cap | Fixed own speed; matches gait frequency cap at leg 0.5 |
 | Max press/pounce | 7.0 u/s | Click chase is a pounce, still finite |
-| Max drag | 5.4 u/s grip, 6.2 slipped | Pushing the yarn ball is loaded locomotion; grip slips when pointer far/fast, cat chases and re-grips |
+| Max drag | 5.4 u/s grip, 6.2 slipped | Pushing the yarn ball is loaded locomotion; grip slips when pointer far/fast, cat chases and re-grips. Contact coupling (2027-01-01): goal uses the live pointer + full pointer-velocity feedforward, not the visual perception delay/low-pass -- tactile/proprioceptive feedback is faster than vision (Ghez & Vicario 1978). Yaw steers to the goal like move (velocity-following yaw never turned the nonholonomic body; measured stuck at -45deg, paw-ball 124pt at 80pt/s) and there is no back-view clamp while dragging (diagonal-up goal bearing ~65deg vs 30deg clamp, paw-ball 112pt at 80pt/s). Steady grip measured (web Brain, scale 58, last 0.5s of 6s drag): 80pt/s all directions paw-ball 9.0-13.2pt, 300pt/s horizontal 10.0-10.3pt, threshold ball+4=15.6pt; ground speeds above 6.2 u/s slip/chase at cap, never teleport |
 | Acceleration | 12 u/s² | 0→run in ~0.6 s with jerk limit |
 | Brake | 16 u/s² | Stop from run ≈ 0.4 s / ≈ 1.2 u, plus settle |
 | Jerk | 90 u/s³ | Acceleration continuity, no speed-graph corners |

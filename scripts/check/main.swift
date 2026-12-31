@@ -250,11 +250,20 @@ if only == "all" || only == "human" {
 }
 if only == "all" || only == "drag" {
     let ball = Brain.ballRadius(S); print("== 拖曳：手到毛線球中心的距離（球半徑 \(ball) pt）")
+    // Fork motion spec (docs/fork-motion-realism.md): the cat has a
+    // fixed own speed (drag grip 5.4, slipped chase 6.2 u/s) and
+    // accel/jerk caps, so it cannot stay glued to a ball dragged
+    // faster than that in ground units (screen y is compressed by
+    // sinB, so vertical pt/s is more ground speed than horizontal).
+    // Measure steady grip over the last 0.5s of a 6s drag and only
+    // require paw-on-ball when the ground speed is within the cap;
+    // faster drags must slip and chase, never teleport.
     for v in [80.0, 300, 700, 1500] { for a in [0.0, .pi, .pi / 4, -.pi / 2] {
         let q = Run(); q.go(0.3); let p = q.f.pointer; var worst = 0.0, sum = 0.0, n = 0.0, modes: Set<Mode> = []
-        q.go(1.0, { t, f in f.left = true; f.pointer = CGPoint(x: p.x + cos(a) * v * t, y: p.y + sin(a) * v * t) }, each: { o, f in
-            if f.time > 0.75 { modes.insert(o.mode); let d = max(pawDist(o, f.pointer, o.pose.pawFL), pawDist(o, f.pointer, o.pose.pawFR)); worst = max(worst, d); sum += d; n += 1 } })
-        check(modes == [.drag] && (sum / n < ball + 4 || v > 1000), String(format: "%4.0f pt/s 方向 %4.0f°：平均 %.1f、最遠 %.1f", v, a * 180 / .pi, sum / n, worst))
+        q.go(6.0, { t, f in f.left = true; f.pointer = CGPoint(x: p.x + cos(a) * v * t, y: p.y + sin(a) * v * t) }, each: { o, f in
+            if f.time > 5.8 { modes.insert(o.mode); let d = max(pawDist(o, f.pointer, o.pose.pawFL), pawDist(o, f.pointer, o.pose.pawFR)); worst = max(worst, d); sum += d; n += 1 } })
+        let groundV = v / S * hypot(cos(a), sin(a) / Double(Rig.sinB))
+        check(modes == [.drag] && (sum / n < ball + 4 || groundV > 6.2), String(format: "%4.0f pt/s 方向 %4.0f°：平均 %.1f、最遠 %.1f", v, a * 180 / .pi, sum / n, worst))
     } }
     let q = Run(); q.go(0.3); var h: [Mode] = []; let p = q.f.pointer
     q.go(1.6, { t, f in f.left = t < 1.0; f.right = t > 0.3 && t < 0.6; f.pointer.x = p.x + min(4, t * 100) }, each: { o, _ in if h.last != o.mode { h.append(o.mode) } })

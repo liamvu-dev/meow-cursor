@@ -652,9 +652,18 @@ final class Brain {
         case .roll:
             target = (facingRight ? -40 : -140) * .pi / 180
         case .drag:
-            if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
-            else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
-            if sin(target) > 0.52 { target = (facingRight ? 30 : 150) * .pi / 180 }
+            // Steer toward the goal like .move: velocity runs along
+            // facing (nonholonomic drive), so yaw following velocity
+            // never turns the body toward the ball -- measured stuck
+            // at -45 degrees driving diagonally away from a horizontal
+            // drag, goal drifting off, paw-ball 124pt at 80pt/s.
+            // No back-view clamp while dragging either: pushing the
+            // ball up-screen the cat faces away like a real cat, and
+            // clamping yaw to 30 degrees made diagonal-up drags
+            // unsteerable (goal bearing ~65 degrees, paw-ball 112pt
+            // at only 80pt/s). Yaw rate/accel caps still apply.
+            if goalDist > 0.35 { target = goalBearing }
+            else if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
         case .move, .pawL, .pawR, .meow:
             if stepTurn {
                 // Planted stepping turn toward the pointer bearing
@@ -772,7 +781,16 @@ final class Brain {
             gripBlend += (0 - gripBlend) * ease(dt, 0.08)
             if gripBlend < 0.001 { gripBlend = 0 }
         }
-        var goal = (perceivedSmooth ?? perceived) - offset(yaw) * unit
+        // Drag contact coupling: the ball is in the paws, so tactile /
+        // proprioceptive feedback -- faster than vision (Ghez &
+        // Vicario 1978: vibrissae deflection guides the limb with no
+        // latency increase, vision adds 15-20ms retinal delay) --
+        // drives the goal, not the delayed visual perception +
+        // low-pass used for chasing. Speed/accel/jerk caps still
+        // apply, so the cat cannot teleport after a fast drag; it
+        // grips within its caps and slips/chases beyond them.
+        let goalBase = mode == .drag ? pointer : (perceivedSmooth ?? perceived)
+        var goal = goalBase - offset(yaw) * unit
         goalDelta = groundDelta(goal - root, unit)
         var dist = simd_length(goalDelta)
         let speed = simd_length(vel)
@@ -909,7 +927,7 @@ final class Brain {
                 if align > 0 {
                     forward = arrive * pow(align, 0.65)
                     if !anchored {
-                        forward += simd_dot(pointerVel, facing) * 0.45
+                        forward += simd_dot(pointerVel, facing) * (mode == .drag ? 1.0 : 0.45)
                     }
                 } else if anchored {
                     forward = -min(arrive, Motion.maxWalk * 0.75)
