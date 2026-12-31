@@ -50,15 +50,6 @@ float cap(float3 p, float4 a, float4 b, thread float& h) {
     h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
     return length(pa - ba * h) - mix(a.w, b.w, h);
 }
-float dot2(float3 v) { return dot(v, v); }
-float tri(float3 p, float3 a, float3 b, float3 c) {
-    float3 ba = b - a, pa = p - a, cb = c - b, pb = p - b, ac = a - c, pc = p - c, nor = cross(ba, ac);
-    return sqrt((sign(dot(cross(ba, nor), pa)) + sign(dot(cross(cb, nor), pb)) + sign(dot(cross(ac, nor), pc)) < 2.0)
-        ? min(min(dot2(ba * clamp(dot(ba, pa) / dot2(ba), 0.0, 1.0) - pa), dot2(cb * clamp(dot(cb, pb) / dot2(cb), 0.0, 1.0) - pb)),
-              dot2(ac * clamp(dot(ac, pc) / dot2(ac), 0.0, 1.0) - pc))
-        : dot(nor, pa) * dot(nor, pa) / dot2(nor));
-}
-
 float3 toHead(float3 p, U u) {
     float3 d = p - u[U_HEAD].xyz;
     return float3(dot(d, u[U_HF].xyz), dot(d, u[U_HL].xyz), dot(d, u[U_HU].xyz)) / u[U_BODY].x;
@@ -118,15 +109,25 @@ float earLB(float3 p, U u, int i) {
     int o = U_EAR + i * 3;
     return length(p - (u[o].xyz + u[o + 1].xyz + u[o + 2].xyz) / 3.0) - u[o].w;
 }
-constant float EARCUP = 0.040;
+constant float EARPAD = 0.040;
 float dEar(float3 p, U u, int i) {
-    // Fork form: two crossed triangles sharing the tip, smooth-unioned.
-    // A flat ear always has a dead angle (thin stick from the front, flat
-    // flap in 3/4); the cross reads as a wide triangle from every side.
+    // Fork form: a rounded cone (user direction 2026-12-31: cone with a
+    // rounded tip, shorter and cuter; triangular ears felt angular).
+    // A/B set the base (centre M, radius 0.46*|B-A|), T is the tip centre
+    // with radius 0.033*H*E, so the silhouette is smooth from every
+    // angle and the near ear cannot collapse into the skull at 3/4 the
+    // way the crossed triangles did. Exact rounded-cone SDF (iq).
     int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, T = u[o + 2].xyz;
-    float3 M = (A + B) * 0.5, axis = B - A;
-    float3 perp = normalize(float3(-axis.y, axis.x, 0.0)) * length(axis) * 0.38;
-    return smin(tri(p, A, B, T), tri(p, M + perp, M - perp, T), 0.035) - 0.033;
+    float3 a = (A + B) * 0.5, ba = T - a;
+    float r1 = 0.46 * length(B - A), r2 = 0.033 * u[U_BODY2].y;
+    float l2 = dot(ba, ba), rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1.0 / l2;
+    float3 pa = p - a; float y = dot(pa, ba), z = y - l2;
+    float3 q = pa * l2 - ba * y;
+    float x2 = dot(q, q), y2 = y * y * l2, z2 = z * z * l2;
+    float k = sign(rr) * rr * rr * x2;
+    if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+    if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+    return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
 }
 
 /// 項圈：離頭一樣遠、沿著身體表面鼓起來的一圈。身體多粗它就多大，所以不會浮起來。under 是到墊在下面那一層的距離
@@ -172,7 +173,7 @@ float mapD(float3 p, U u, uint mask) {
     for (uint i = 0; i < 2; i++) if (mask & (M_EAR << i)) {
         // Bounding sphere (radius in the first ear point's w, from Rig):
         // lb <= dEar, and past these thresholds the ear cannot change the
-        // smin result below, so skip the two triangle distances.
+        // smin result below, so skip the cone distance.
         float lb = earLB(p, u, int(i));
         if (lb < head + 0.03 && (head < body + 0.02 || lb < body + 0.02)) ear = min(ear, dEar(p, u, i));
     }
@@ -206,7 +207,7 @@ void gather(thread Tile& t, U u, float reach) {
     t.bone(M_SKULL, h, h, 0.31 * H, reach);
     for (int i = 0; i < 2; i++) {
         int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, P = u[o + 2].xyz, m = (A + B + P) / 3.0;
-        t.bone(M_EAR << i, m, m, max(length(A - m), max(length(B - m), length(P - m))) + EARCUP * u[U_BODY2].y + 0.036, reach);
+        t.bone(M_EAR << i, m, m, max(length(A - m), max(length(B - m), length(P - m))) + EARPAD * u[U_BODY2].y + 0.036, reach);
     }
     if (u[U_COLLAR].w > 0.5) {   // 項圈的形狀要用到軀幹
         float3 c = u[U_BANDC].xyz, b = u[U_BELL].xyz;
@@ -383,7 +384,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
     // dh + 0.01 and 0.004 (face), plus picking the nearer ear inside
     // the de < dh + 0.01 branch. If earLB clears all three thresholds
     // the true distance does too and FAR behaves identically in every
-    // comparison, so skip the two triangle distances.
+    // comparison, so skip the cone distance.
     float de0 = FAR, de1 = FAR;
     if (mask & M_EAR) { float lb = earLB(p, u, 0); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de0 = dEar(p, u, 0); }
     if (mask & (M_EAR << 1)) { float lb = earLB(p, u, 1); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de1 = dEar(p, u, 1); }
@@ -399,7 +400,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
             float3 ht = normalize(cross(nr, ab)); if (dot(ht, T - mid) < 0.0) ht = -ht;
             float eu = clamp(dot(p - mid, ht) / dot(T - mid, ht), 0.0, 1.0);
             float ctr = dot(T - mid, ab) * eu;
-            float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.5 * (1.0 - eu) + 0.016);
+            float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.46 * (1.0 - eu) + 0.033 * u[U_BODY2].y);   // cone radius at eu
             float3 ec = coat(tx, 7 + s, float2(eu, clamp(w, -1.0, 1.0)), lod);
             // Fork form: no pink inner ear, ear stays coat colour
             hc = mix(hc, ec, smoothstep(-0.008, 0.004, dh - de));

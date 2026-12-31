@@ -283,14 +283,15 @@ final class Brain {
     /// 頭和耳朵比標準體型往前、往上、往旁邊多出多少（單位），ear 是只算耳尖的部分
     private static func room(_ q: Physique) -> (front: Float, top: Float, wide: Float, ear: Float) {
         let neck: Float = 0.35 * (q.neck - 1) + 0.12 * (q.head - 1)
-        // Fork ear is taller than the one the offset table was measured on:
-        // tip local z 0.398 (root 0.12, spread lowers it) vs original 0.314,
-        // so the tip-height delta is head*(0.12 + 0.278*ear ...) - 0.314.
+        // Fork cone ear tip local z 0.360 at spread 1 (base centre 0.145,
+        // spread lowers it) vs original 0.314, so the tip-height delta is
+        // head*(0.145 + 0.215*ear ...) - 0.314. Shorter than the previous
+        // crossed-triangle ear (0.398), so less top room is needed.
         // The old formula left the click point ~0.08 units (~5pt at scale
         // 58) closer to the ear at back yaw than designed; measured
         // click-to-ear screen distance at std physique was 0.015 units
         // (sim_room_ear.py), now 0.087.
-        let ear: Float = q.head * (0.12 + (0.278 - 0.10 * max(0, q.earSpread - 1)) * q.ear) - 0.314
+        let ear: Float = q.head * (0.145 + (0.215 - 0.10 * max(0, q.earSpread - 1)) * q.ear) - 0.314
         let side: Float = 0.110 + 0.096 * q.ear + 0.16 * (q.earSpread - 1)
         return (max(-0.03, 0.52 * neck + 0.25 * (q.head - 1)), max(-0.25, 0.34 * (q.leg - 1) + 0.85 * neck + ear),
                 max(0, q.head * side - 0.206), max(0, ear))

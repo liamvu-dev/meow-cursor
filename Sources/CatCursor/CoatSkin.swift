@@ -41,19 +41,21 @@ struct CoatSkin {
         d = Self.smin(d, simd_length(m - V3(0.048, 0.090, -0.062)) - 0.112, 0.085)
         return Self.smin(d, simd_length(m - V3(0.130, 0.018, -0.062)) - 0.040, 0.055) * big
     }
-    private static func tri(_ p: V3, _ a: V3, _ b: V3, _ c: V3) -> Float {
-        let ba = b - a, pa = p - a, cb = c - b, pb = p - b, ac = a - c, pc = p - c, n = simd_cross(ba, ac)
-        func side(_ e: V3, _ v: V3) -> Float { simd_dot(simd_cross(e, n), v) < 0 ? -1 : 1 }
-        func edge(_ e: V3, _ v: V3) -> Float { simd_length_squared(e * clamp01(simd_dot(e, v) / simd_length_squared(e)) - v) }
-        if side(ba, pa) + side(cb, pb) + side(ac, pc) < 2 { return sqrt(min(edge(ba, pa), edge(cb, pb), edge(ac, pc))) }
-        return abs(simd_dot(n, pa)) / simd_length(n)
-    }
     private func ear(_ p: V3, _ s: Int) -> Float {
-        // 跟 Shader 的 dEar 一致（fork form：兩個交叉三角形共用耳尖）
+        // 跟 Shader 的 dEar 一致（fork form：圓錐耳，底中心 (A+B)/2、
+        // 底半徑 0.46*|B-A|、尖半徑 0.033*H*E，iq rounded cone）
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3)
-        let M = (A + B) * 0.5, axis = B - A
-        let perp = simd_normalize(V3(-axis.y, axis.x, 0)) * simd_length(axis) * 0.38
-        return Self.smin(Self.tri(p, A, B, T), Self.tri(p, M + perp, M - perp, T), 0.035) - 0.033
+        let a = (A + B) * 0.5, ba = T - a
+        let r1 = 0.46 * simd_length(B - A), r2 = 0.033 * u[53].y
+        let l2 = simd_dot(ba, ba), rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1 / l2
+        let pa = p - a, y = simd_dot(pa, ba), z = y - l2
+        let q = pa * l2 - ba * y
+        let x2 = simd_dot(q, q), y2 = y * y * l2, z2 = z * z * l2
+        let sgn: (Float) -> Float = { $0 < 0 ? -1 : 1 }
+        let k = sgn(rr) * rr * rr * x2
+        if sgn(z) * a2 * z2 > k { return sqrt(x2 + z2) * il2 - r2 }
+        if sgn(y) * a2 * y2 < k { return sqrt(x2 + y2) * il2 - r1 }
+        return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1
     }
     private func distance(_ p: V3) -> Float {
         let far = simd_length(p - V3(0.03, 0, 0.38)) - u[52].z; if far > 0.25 { return far }
@@ -96,7 +98,7 @@ struct CoatSkin {
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3), mid = (A + B) * 0.5
         let ab = simd_normalize(B - A), nr = simd_normalize(simd_cross(B - A, T - A)) * (s == 0 ? 1 : -1)
         var up = simd_normalize(simd_cross(nr, ab)); if simd_dot(up, T - mid) < 0 { up = -up }
-        let high = simd_dot(T - mid, up), e = clamp01(simd_dot(p - mid, up) / high), wide = simd_length(B - A) * 0.5 * (1 - e) + 0.016
+        let high = simd_dot(T - mid, up), e = clamp01(simd_dot(p - mid, up) / high), wide = simd_length(B - A) * 0.46 * (1 - e) + 0.033 * u[53].y   // cone radius at e,跟 Shader 一致
         let w = (simd_dot(p - mid, ab) - simd_dot(T - mid, ab) * e) / wide
         return (e, w, high, wide)
     }

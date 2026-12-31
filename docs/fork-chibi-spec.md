@@ -132,10 +132,20 @@ curved tail), the fork form is:
 - Skull: ellipsoid r 0.198 scale (0.98, 0.86, 1.02), cheeks r 0.112 at
   (0.048, ±0.090, -0.062), muzzle r 0.040 at (0.130, ±0.018, -0.062);
   tile skull radius 0.31H.
-- Ears: wide base A (0.085, ±0.050, 0.138), B (-0.085, ±0.150, 0.126),
-  tip (-0.006, ±0.118, 0.398) head-local; shader unions two crossed
-  triangles (smin k 0.035, thickness 0.033) so the ear reads as a wide
-  triangle from front, back, profile and 3/4. No pink inner ear.
+- Ears: rounded cones (2026-12-31 user direction: cone with rounded
+  tip, shorter/cuter; triangles felt angular). A (0.095, ±0.060, 0.150),
+  B (-0.095, ±0.170, 0.140) set the base (centre (0, ±0.115, 0.145),
+  radius 0.46*|B-A| ≈ 0.100), tip (-0.004, ±0.115, 0.342) at chibi
+  earSpread, tip radius 0.033, all head-local xH. Exact rounded-cone
+  SDF in Shader/CoatSkin; no pink inner ear. Replaces the crossed
+  triangles (tip z 0.380 / y 0.147 at chibi spread), whose near ear
+  buried in the skull at 3/4 while the far ear read as a tall horn
+  (owner screenshot 2026-12-31; previews had hidden this with a
+  near-ear lift the app never had). Cone axis 0.197 vs 0.252 local,
+  height above skull 0.136 vs 0.174, projected tip height gap at the
+  screenshot angle 0.100 vs 0.128 units. Ear bounding sphere covers
+  base disc + tip sphere; gather margin worst +0.038 over physique
+  ranges; earLB verified <= cone SDF on 60k random points.
 - Eyes: yellow oval rings on the tangent plane at (0.118, ±0.118, -0.006),
   radii (0.028, 0.033) x eye scale, ring half-width 0.0073 x eye scale;
   readable in profile. No nose, no closed mouth; happy/closed lids,
@@ -152,6 +162,10 @@ Iteration log (Python SDF port, sheets checked by eye each round):
 3. Crossed-triangle ear volume: triangle read from every angle.
 4. Cross narrowed (0.38), near-ear lift compensation removed.
 5. Smooth union (smin) on the cross; final hero + 3 sheets rendered.
+6. 2026-12-31: owner screenshot showed the cross ear broken at 3/4 in
+   the real app (horn + buried stub); cone ear above, verified on
+   before/after + yaw-360 + pitch + head + pose sheets
+   (`ear-fix-*.png`, app-faithful, no near-ear lift).
 
 Not yet verified on a real Mac (Linux dev machine, no Swift/Metal):
 build, in-app form at cursor size, screenshot/fullscreen/text-cursor

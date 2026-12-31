@@ -19,8 +19,8 @@ Upstream: https://github.com/ang09356684/meow-cursor (MIT)
 - **Form:** templates carry a chibi home physique (head 1.38, eye
   1.50, length 0.64, girth 1.86, leg 0.50, legThick 2.0, tailThick
   1.75; see `docs/fork-chibi-spec.md`). The skull is rounder with
-  fat cheeks and a short muzzle, ears are a crossed-triangle solid
-  that reads from every angle, eyes are plain amber rings on an
+  fat cheeks and a short muzzle, ears are short rounded cones
+  (smooth silhouette, matched pair at 3/4), eyes are plain amber rings on an
   otherwise empty face (no nose/mouth, no pink inner ear), and the
   desktop sticker outline is thicker (ink 0.6pt, white border
   2.6pt). The first-run starter cat is plain black (`#17171B`, eyes
@@ -34,10 +34,10 @@ Upstream: https://github.com/ang09356684/meow-cursor (MIT)
   a front paw reaches high. Paws pinned to the click point are
   unchanged, and physique leg ≥ 1 keeps upstream motion exactly.
 - **Click clearance:** `Brain.room` measures ear clearance from the
-  taller fork ears, so the ears no longer nearly touch the click
+  fork ear tips, so the ears no longer nearly touch the click
   point when the cat faces away.
 - **Effects:** hearts/Zzz/loading dots spawn above the real ear
-  tips (`Rig.earTop`) instead of inside the taller ears.
+  tips (`Rig.earTop`, including the cone tip radius).
 - **Paint panel:** the paint hit-test SDF (`CoatSkin`) matches the
   new skull/ears, and the front face of the ear is paintable again.
   Eye rings get a thin ink edge so they still read on light fur
