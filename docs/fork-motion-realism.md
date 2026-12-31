@@ -110,14 +110,15 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Steering τ | 0.12 s | desired−velocity steering, clamped by accel/brake |
 | Arrive τ | 0.42 s | desired speed = dist/τ near goal, no orbit |
 | Pointer feedforward | 0.45 × smoothed pointer velocity | Cat predicts prey motion, lag without mush |
-| Yaw rate cap | 2.2 rad/s under 0.8 u/s, 3.4 walk, 3.2 run, 2.6 stepping turn, 2.0 anchored, 1.6 rest | 180° reversal arcs over ~1.3 s at run; near-stationary heading changes step/plant instead of spinning (dead `speed < 0.5 ? 3.6` branch removed 2026-12-31, measured behaviour unchanged) |
-| Yaw accel cap | 12 rad/s² | Heading cannot snap even from rest |
+| Yaw rate cap | 3.2 rad/s under 0.8 u/s, 4.6 walk, 4.4 run, 3.4 stepping turn, 2.8 anchored, 2.2 rest | Raised ~35% 2026-12-31 (user: turning felt slow); 180° reversal arcs over ~1.0 s at run (was ~1.4 s), still no instant flip; near-stationary heading changes step/plant instead of spinning |
+| Yaw accel cap | 20 rad/s² (16 stepping turn) | Heading cannot snap even from rest; raised with yaw caps 2026-12-31 |
 | Head lead | 0.38 × heading error, cap 0.5 rad, τ 0.055 s | Eyes/head look into turn before body |
 | Start anticipation | 0.16 s crouch + cap ramp from rest, far goal | Anticipation principle |
 | Wake (sleep) | lift 0.30 + stretch 0.85 + stand 0.25 + ramp 1.1 s | Pandiculation, compressed |
 | Wake (lie) | 0.25 + 0.60 + 0.22 + ramp 0.9 s | Shorter nap, shorter sequence |
 | Wake (sit/groom) | lift 0.18 + stand 0.22 + ramp 0.7 s | Already upright |
 | Gait hysteresis | run enter > 3.3, exit < 2.5 u/s; moving enter > 0.32, exit < 0.12 | No gait flicker at thresholds |
+| Gait cadence | walk stride 0.09·gaitScale, cycle 0.18/0.6·gaitScale; run stride 0.17·leg, cycle 0.34/0.42·leg; frequency caps 9/11 ÷√leg | Shortened stride ~28% with cycle shortened in proportion 2026-12-31 (user: leg rhythm slow): cadence +35–39% at same ground speed, stance travel per cycle unchanged so no skating |
 | Paw strike | wind-up 0–0.11 s, lands ~0.14 s | Quick but not instant; marker stays exact |
 | Secondary springs | lean k55/d9, turn bank k48/d8.5, tail lag k28/d6, crouch k70/d10 | Follow-through with overshoot settle |
 
@@ -129,7 +130,7 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
 | Scenario | Before | After (web-logic node tests) |
 |---|---|---|
 | Flick target 12 u | max speed ≈ 230 u/s | 6.2 u/s cap, arrival settles at goal |
-| Reversal at run | max speed ≈ 768 u/s, yaw rate 18 rad/s | 6.2 u/s, yaw ≤ 3.3 rad/s, heading flips in ~1.3 s |
+| Reversal at run | max speed ≈ 768 u/s, yaw rate 18 rad/s | 6.2 u/s, yaw ≤ 3.4 rad/s measured, heading flips in ~1.0 s |
 | Zigzag ±1.2 u around cat | speed ≈ 28 u/s, yaw 18 rad/s, total yaw travel ≈ 30.6 rad/4 s | speed ≤ 3.6 u/s, yaw ≤ 3.6 rad/s, cat manoeuvres near goal |
 | Pointer stops after 4 u/s | cat glued to pointer | brakes, settles at goal, no oscillation |
 | Wake from sleep, far target | instant chase at unbounded speed | first steps ≈ 1.3 s after trigger, near-full speed ≈ 2.3 s |
@@ -157,7 +158,7 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
    behind fast pointer, catch-up at own speed.
 10. Gaze: eyes/head always track the cursor while awake, decoupled
     from body speed. Head relative yaw within +-115 deg, head angular
-    velocity <= 4.5 rad/s (<= 3.0 turning to behind), settled gaze
+    velocity <= 5.6 rad/s (<= 3.8 turning to behind), settled gaze
     error ~0, circling-cursor mean error < 20 deg at test radii.
 11. Stationary pointer = stationary cat. Once arrived, root, yaw and
     velocity are exactly 0 (no drift/orbit/hunting, legs stopped);
@@ -223,8 +224,8 @@ error ~27 deg, eye offset negligible (lookY <= 0.01).
 
 Now: gaze state decoupled from locomotion. Eyes saccade (rate cap
 12 rad/s, accel 160, residual clamp +-0.5 rad, lookY/lookZ offsets).
-Head yaw rate cap 4.5 rad/s front / 3.0 rad/s when the cursor is
-behind, angular accel 22, relative yaw clamp +-2.0 rad (115 deg
+Head yaw rate cap 5.6 rad/s front / 3.8 rad/s when the cursor is
+behind, angular accel 30, relative yaw clamp +-2.0 rad (115 deg
 over-shoulder; a face pointing straight back through the body reads
 broken), pitch clamp -0.55..0.45 (down at near cursor, level far).
 Cursor behind: head turns to its limit at the slower cap, body
@@ -263,9 +264,9 @@ Fix model:
 - Planted stepping turn for close circling: pointer within ~2.1 u
   and >0.55 rad off-axis (hysteresis exit <0.20 rad) brakes
   translation to zero and yaw advances only through sequential paw
-  steps (Anim.stepTurn/turningStep, 6 steps/rev, stance paws pinned
-  by pawTurn counter-rotation, weight-shift sway/bob, yaw cap
-  2.6 rad/s). Small heading errors close in: body stays planted,
+  steps (Anim.stepTurn/turningStep, 8 steps/rev since 2026-12-31
+  tune, stance paws pinned by pawTurn counter-rotation,
+  weight-shift sway/bob, yaw cap 3.4 rad/s). Small heading errors close in: body stays planted,
   head/eyes track.
 - World-space stance-paw anchors while walking/running an arc:
   stance paw fixed in world until lift-off, swing blends from the
@@ -283,3 +284,30 @@ Stationary/gaze/motion suites still all pass. Honest limit: this
 is world-anchor paw pinning in pose space, not full IK foot
 placement; Rig physique offsets and mode-blend transitions can
 still move paws slightly, and Mac feel is unverified (Linux).
+
+## Turn + cadence tune (2026-12-31, user report)
+
+User: body turning speed and leg rhythm a bit slow. Raised yaw caps
+~35% (slow 2.2->3.2, walk 3.4->4.6, run 3.2->4.4, stepping turn
+2.6->3.4, anchored 2.0->2.8, rest 1.6->2.2 rad/s), yaw accel
+12->20 (stepping 10->16), desired-yaw time constant 0.16->0.11 s.
+Head caps raised to preserve lead: front 4.5->5.6, behind
+3.0->3.8 rad/s, head angular accel 22->30; +-115 deg clamp and
+no-snap behaviour unchanged. Leg cadence: walk/run stride shortened
+~28% with gait cycle shortened in the same proportion, frequency
+caps 6.5/8 -> 9/11 (per sqrt(leg)); stepping turn 6->8 steps/rev
+(quicker, smaller steps). Translation speed caps, perception
+delay, wake sequence, stationary lock unchanged.
+
+Measured before/after (web Brain, measure_tune.js): 180-degree
+reversal heading flip 1.42 -> 1.01 s, max yaw rate in reversal
+2.28 -> 3.33 rad/s; walk cadence at 1.6 u/s 5.43 -> 7.54 Hz; run
+cadence at 5 u/s 9.13 -> 12.35 Hz; stepping-turn cadence circling
+r=1.5 w=2.5: 2.36 -> 3.14 steps/s. Suites all pass (motion 9,
+stationary 25, gaze 16, circle 10): close fast circle r=1.5 stance
+slip 0.002 u/s and lateral 0 unchanged, far arc slip 0, stationary
+drift/yaw/vel exactly 0, gaze mean error <=0.9 deg in circle tests.
+Honest note: very close fast circle r=0.8 w=2.5 stance slip mean
+rose 0.002 -> 0.15 u/s (cat now keeps up and exits/re-enters the
+stepping turn); still far below the 0.65-1.16 u/s pre-ground-contact
+values. Mac feel unverified (Linux); user feel-tests the web demo.

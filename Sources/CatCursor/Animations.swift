@@ -149,7 +149,7 @@ enum Anim {
         var p = s
         let gs = gaitScale(c.leg)
         func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.125 * gs, lift: 0.085 * gs, stance: 0.6)
+            let (x, z) = foot(c.gait + off, stride: 0.09 * gs, lift: 0.075 * gs, stance: 0.6)
             return base + V3(x, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawFL = step(s.pawFL, 0.25)
@@ -173,7 +173,7 @@ enum Anim {
     private static func run(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
         func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.23 * c.leg, lift: 0.13 * c.leg, stance: 0.42)
+            let (x, z) = foot(c.gait + off, stride: 0.17 * c.leg, lift: 0.12 * c.leg, stance: 0.42)
             return base + V3(x, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawHR = step(s.pawHR, 0.1)
@@ -388,7 +388,7 @@ enum Anim {
         return p
     }
     /// 原地轉一圈，每隻腳踏幾步
-    private static let turnSteps: Float = 6
+    private static let turnSteps: Float = 8 // raised 6->8 2026-12-31: quicker, smaller turn steps
     /// 原地轉的時候一隻腳在哪裡、比身體少轉或多轉幾度（Pose.pawTurn）。踩著地時釘在原地不跟著身體轉，抬起來才跨到前面，
     /// 落在下一次著地期間的正中間。轉的途中左右腳張開一點，四隻腳輪流抬的順序也是挑過的，不然腳會互相穿過去。
     /// u 是轉到第幾步，late 是這隻腳晚多少抬（0 到 0.6）

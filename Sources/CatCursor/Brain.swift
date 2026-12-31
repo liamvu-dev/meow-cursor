@@ -40,7 +40,7 @@ final class Brain {
         static let jerk: Double = 90        // units/s^3, acceleration continuity
         static let steerTau = 0.12
         static let arriveTau = 0.42
-        static let yawAccel: Float = 12     // rad/s^2
+        static let yawAccel: Float = 20     // rad/s^2 (tuned up 2026-12-31: turning felt slow)
     }
 
     // MARK: 位置與朝向
@@ -497,13 +497,13 @@ final class Brain {
         let relTarget = max(-2.0, min(2.0, wrapPi(gazeBearing - yaw)))
         let err = relTarget - gazeHeadYaw
         // Behind-the-back turns a bit slower than front tracking.
-        var rateCap: Float = abs(wrapPi(gazeBearing - yaw)) > 1.6 ? 3.0 : 4.5
+        var rateCap: Float = abs(wrapPi(gazeBearing - yaw)) > 1.6 ? 3.8 : 5.6
         if mode == .lie { rateCap = min(rateCap, 1.8) }
         if settled, abs(err) < 0.01 {
             gazeHeadYaw = relTarget; gazeHeadYawVel = 0
         } else {
             let desiredVel = max(-rateCap, min(rateCap, err / 0.09))
-            let dv = max(-22 * dt, min(22 * dt, desiredVel - gazeHeadYawVel))
+            let dv = max(-30 * dt, min(30 * dt, desiredVel - gazeHeadYawVel))
             gazeHeadYawVel += dv
             gazeHeadYaw += gazeHeadYawVel * dt
             if gazeHeadYaw > 2.0 { gazeHeadYaw = 2.0; gazeHeadYawVel = min(gazeHeadYawVel, 0) }
@@ -676,19 +676,19 @@ final class Brain {
             // yaw does not creep asymptotically forever.
             yaw = yawTarget; yawVel = 0
         }
-        // Slow body yaw is capped hardest (2.2 rad/s under 0.8 u/s):
+        // Slow body yaw is capped hardest (3.2 rad/s under 0.8 u/s):
         // near-stationary heading changes must step/plant, not spin.
-        // (An earlier `speed < 0.5 ? 3.6` branch here was unreachable
-        // behind the 0.8 branch; removed 2026-12-31, no behaviour
-        // change -- measured caps are the ones below.)
-        let rateCap: Float = stepTurn ? 2.6
-            : anchorPointer != nil ? 2.0
-            : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
-            : speed < 0.8 ? 2.2
-            : speed < Motion.maxWalk ? 3.4 : 3.2
+        // Caps raised ~35% 2026-12-31 (user: turning felt slow);
+        // 180-degree reversal now arcs in ~1.0 s instead of ~1.4 s,
+        // still far from an instant flip.
+        let rateCap: Float = stepTurn ? 3.4
+            : anchorPointer != nil ? 2.8
+            : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 2.2
+            : speed < 0.8 ? 3.2
+            : speed < Motion.maxWalk ? 4.6 : 4.4
         if !(settled && abs(diff) < 0.02) {
-            let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
-            let yawAccel: Float = stepTurn ? 10 : Motion.yawAccel
+            let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.11))
+            let yawAccel: Float = stepTurn ? 16 : Motion.yawAccel
             let dv = max(-yawAccel * dt, min(yawAccel * dt, desiredYawVel - yawVel))
             yawVel += dv
             yaw = wrapPi(yaw + yawVel * dt)
@@ -697,7 +697,7 @@ final class Brain {
         // stance paws (counter-rotated by pawTurn) stay planted.
         turnBlend += ((stepTurn ? 1 : 0) - turnBlend) * ease(dt, 0.12)
         if turnBlend < 0.001 { turnBlend = 0 }
-        if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 6 }
+        if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 8 // = Anim.turnSteps }
         prevYaw = yaw
         if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yawVel = 0 }
         if settled, abs(diff) < 0.01 { yawVel = 0 }
@@ -1012,7 +1012,7 @@ final class Brain {
         // Stride cycle matched to Anim.walk/run; turning in place also
         // steps (equivalent ground distance from yaw rate).
         let leg = max(physique.leg, 0.25)
-        let cycle = lerp(0.25 / 0.6 * Anim.gaitScale(leg), 0.46 / 0.42 * leg, run), cap = lerp(6.5, 8, run) / sqrt(leg)
+        let cycle = lerp(0.18 / 0.6 * Anim.gaitScale(leg), 0.34 / 0.42 * leg, run), cap = lerp(9, 11, run) / sqrt(leg)
         let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
         let along = Float(simd_dot(vel, facing))
         let turnStep = abs(yawVel) * 0.16
