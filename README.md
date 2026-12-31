@@ -8,9 +8,11 @@ Make your own cat with the colors, markings and body shape you want, or pick one
 
 Move the mouse and the cat runs after it. Click, and it reaches out and taps with a paw. A red laser dot replaces the arrow, and wherever the dot is, that is where you click.
 
-**[Download for Mac](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4.zip)** · macOS 14 or later, Apple silicon · [How to install](#install-on-mac)
+**This fork** redraws the Mac cat as a rounder, big-headed chibi cat (plain black by default, thick white sticker outline, ring eyes) and retunes its motion for stub legs. See [FORK.md](FORK.md) for what differs from upstream. There is no fork release download yet — build the Mac app from source below. The Windows version in this repo is still the upstream form.
 
-**[Download for Windows](https://github.com/ang09356684/meow-cursor/releases/download/v0.4/Meow-Cursor-0.4-Windows-x64.zip)** · 64-bit Windows 11 · [How to install](#install-on-windows)
+**Mac:** macOS 14 or later, Apple silicon or Intel · [Build and install](#install-on-mac)
+
+**Windows (upstream form):** 64-bit Windows 11 · [How to install](#install-on-windows)
 
 ![A calico stretches on the desktop, presses a button, pushes yarn, purrs with hearts, then sits down and licks a paw](docs/images/readme/hero.gif)
 
@@ -116,17 +118,7 @@ Open the control panel from the cat face. On a Mac it is in the menu bar; on Win
 
 ## Install on Mac
 
-You need macOS 14 or later and a Mac with Apple silicon.
-
-1. Download `Meow-Cursor-….zip` from [Releases](https://github.com/ang09356684/meow-cursor/releases/latest), unzip it and drag the app to Applications.
-2. Open the app. It isn't notarized by Apple, so macOS blocks it the first time.
-3. Go to System Settings → Privacy & Security, scroll down and click Open Anyway. You only do this once.
-
-The first time you open it, your pointer becomes a calico and the app asks you to pick your first cat. To pause, switch cats or quit, click the cat face in the menu bar. Your normal pointer comes back when you quit.
-
-After that, the cat appears every time you log in. If you don't want that, click the cat face in the menu bar and untick Open at Login, or turn it off at the bottom right of the Try moves page.
-
-You can also build it yourself in about a minute, with Xcode or the Command Line Tools (`xcode-select --install`):
+You need macOS 14 or later. This fork has no prebuilt download yet, so build it yourself in about a minute, with Xcode or the Command Line Tools (`xcode-select --install`):
 
 ```bash
 # in this repo's folder
@@ -134,11 +126,17 @@ scripts/build.sh
 open "dist/Meow Cursor.app"
 ```
 
+`scripts/build.sh` builds a universal app (Apple silicon + Intel) and also leaves a shareable zip in `dist/`. Set `MEOW_NATIVE=1` to build only for your own Mac's architecture. To keep the app, drag `dist/Meow Cursor.app` to Applications. If macOS blocks the first launch because the app isn't notarized, go to System Settings → Privacy & Security, scroll down and click Open Anyway. You only do this once.
+
+The first time you open it, your pointer becomes a plain black chibi cat and the app asks you to pick your first cat. To pause, switch cats or quit, click the cat face in the menu bar. Your normal pointer comes back when you quit.
+
+After that, the cat appears every time you log in. If you don't want that, click the cat face in the menu bar and untick Open at Login, or turn it off at the bottom right of the Try moves page.
+
 ## Install on Windows
 
 You need 64-bit Windows 11, and nothing else to install. Windows 10 should work too, but nobody has tried it yet.
 
-1. Download `Meow-Cursor-…-Windows-x64.zip` from [Releases](https://github.com/ang09356684/meow-cursor/releases), right-click it and choose Extract All.
+1. Download `Meow-Cursor-…-Windows-x64.zip` from the [upstream Releases](https://github.com/ang09356684/meow-cursor/releases) (the Windows build is the upstream form, unchanged in this fork), right-click it and choose Extract All.
 2. Open the extracted folder and double-click `MeowCursor.exe`.
 3. The app has no code signature, so Windows warns you the first time. If it says "Windows protected your PC", click More info, then Run anyway. If it says the publisher could not be verified, click Run.
 
@@ -214,7 +212,7 @@ The docs are in Traditional Chinese.
 | Windows version | [docs/09_mac_windows.md](docs/09_mac_windows.md) |
 
 ```bash
-scripts/check.sh std       # motion and rendering checks
+scripts/check.sh            # motion and rendering checks (chibi std max min)
 scripts/check/panel.sh     # control panel checks
 scripts/readme.sh          # redo the pictures on this page (needs ffmpeg)
 ```
