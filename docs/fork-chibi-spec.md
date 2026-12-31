@@ -180,3 +180,24 @@ the cat farther from the click point and lengthen the pinned-paw
 reach for no cover benefit. Re-check if the skull/ear form or the
 offset table changes; the Mac harness (`scripts/check.sh chibi`)
 remains the ground truth for cover.
+
+## Collar audit (2026-12-31)
+
+`Collar.put` puts the band on a sphere of radius 0.24·H around the
+head centre and walks 8 directions to the torso surface, so the band
+adapts to girth/neck by construction: at chibi stand/sit/lie the
+centreline sits 0.029–0.067 outside the skull, visible arc 64/64,
+and the bell hangs with 8–9% of its surface inside the body (same as
+standard physique), bottom z ≥ 0.10 standing. No geometry change.
+
+One real defect: the fork cheek sphere reaches 0.247·H from the head
+centre, past the 0.24·H band sphere (original cheek 0.210·H, muzzle
+0.238·H). When the head drops — sleep, groom — the cheek enters the
+band shell (~6% of shell samples inside the skull at chibi, worst
+−0.023), and `collar()` painted band colour onto the cheek surface.
+Pushing the sphere out to 0.26·H clears the cheek but drops the bell
+(stand bottom z 0.101→0.073, lie bell surface-inside 8%→27%), so
+instead `collar()` now takes `dh` (skull SDF at the hit point) and
+fades band/bell paint by `smoothstep(0.002, 0.010, dh)`: cheek hits
+(dh≈0) stay fur, the real band (dh≥0.01 at 100% of standard
+stand/sit/lie shell samples, ≥85% chibi in every pose) is unchanged.
