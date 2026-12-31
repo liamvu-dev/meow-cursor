@@ -854,6 +854,13 @@ final class Brain {
         if mode == .move, startT < 0, stillT > 0.25, speed < 0.25, dist > 0.8 {
             startT = 0
         }
+        // Hard clamp uses the mode cap only. The distance/anchor
+        // scaling below limits *desired* speed; applying it to the
+        // velocity itself cut 5.9 -> 2.3 u/s in one frame when a
+        // flick swept the delayed goal past the cat (measured
+        // 2027-01-01), bypassing brake/jerk. Braking to the lower
+        // desired speed is the steering integrator's job.
+        let hardCap = cap
         cap *= speedCapFactor()
         // Close maneuvering is walking, not sprinting: near the goal
         // the cat plants and turns instead of orbiting at run speed.
@@ -943,7 +950,7 @@ final class Brain {
                 let lat = simd_dot(vel, left) * exp(-h / 0.04)
                 vel = facing * along + left * lat
             }
-            let sp = simd_length(vel), hard = max(cap, 0.0001)
+            let sp = simd_length(vel), hard = max(hardCap, 0.0001)
             if sp > hard { vel *= hard / sp }
             if cap == 0, simd_length(vel) < 0.005 { vel = D2(0, 0); accel = D2(0, 0) }
             root += D2(vel.x * unit, vel.y * unit * Double(Rig.sinB)) * h

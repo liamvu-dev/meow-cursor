@@ -368,3 +368,36 @@ Criteria additions for scheduled sessions:
 13. Sustained fast run: body oscillation frequency <=3 Hz,
     chest-z amplitude <=0.05 u, no per-step body jolt; leg
     cadence stays at the tuned rate.
+
+## Sudden-stop / hard-clamp fix (2027-01-01 scheduled session)
+
+Research note: in quadrupeds the forelimbs do most of the braking
+(deceleration / negative work) while hindlimbs propel, so a real
+stop is a staged weight shift onto the front legs over a braking
+distance, never a velocity discontinuity
+(https://pmc.ncbi.nlm.nih.gov/articles/PMC6679349/ and refs therein).
+
+Measured before (web Brain, node): chase at 5-6.2 u/s then pointer
+stops dead -- cat settles at its offset with zero overshoot/orbit,
+but the velocity graph had corners the brake/jerk caps should have
+prevented. Root cause: the hard velocity clamp used the
+distance-scaled cap (walk 2.4 near goal -> run 6.2 far), so when a
+flick swept the perception-delayed goal past the cat, velocity was
+cut 5.9 -> 2.3 u/s in one frame (decel ~407 u/s^2); flick arrival
+had 26 clamp frames (max decel 19.3 vs brake cap 16).
+
+Fix: hard clamp = mode cap only (move 6.2, press 7.0, drag grip
+5.4/slipped 6.2); distance/anchor/wake scaling limits desired
+speed and the steering integrator brakes to it. After: 0 clamp
+frames in flick/chase-stop/reversal, max |accel| = 16.0 (brake
+cap) in reversal, chase-stop settle 1.11 s (5 u/s) / 1.39 s
+(6.2 u/s) after pointer stop including catch-up lag, overshoot 0,
+post-settle path 0. Remaining max dv/dt ~21 u/s^2 is the arrival
+deadband zeroing residual speed <=0.4 u/s in one frame. Suites:
+motion 9, stationary 25, gaze 16, circle 10, click-drag 18 --
+78 pass. Tight circle r=0.8 w=1 slip mean still 0.153 u/s
+(transition in/out of stepping turn); unchanged this session.
+
+14. No velocity discontinuity: |accel| never exceeds brake cap
+    outside the arrival deadband; a flick across the cat must
+    brake through the steering integrator, not a cap clamp.
