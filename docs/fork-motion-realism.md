@@ -533,3 +533,36 @@ ground distance is amplified 1/sin(27deg) -- the original harness
 assumed screen-space follow; the fork's user-mandated lag/caps
 make full touch after a 160pt/0.5s flick physically unreachable
 there. Slip and purr NGs remain open for later sessions.
+
+Slip + purr NGs diagnosed and fixed (2027-01-01 05:27 session).
+Research anchor: walking cats' duty factor (stance fraction) is
+~0.64 fore / ~0.60 hind (PMC11654939; PMC4137248), so walkStance
+0.62 sits between fore and hind; paw position is stabilised in
+early and terminal swing (PMC4137248) -- a paw leaves the ground
+from where it was planted and is placed deliberately, it does not
+jump forward at liftoff.
+
+Slip: harness replica on the web Brain reproduced CI's 12-17%.
+Decomposition showed true stance slip ~1% (the world anchor
+works); the counted excess was liftoff frames (swing k<0.05, paw
+centre still under the z<0.0455 threshold) with slip ~1.0. Two
+compounding bugs: (1) pawLiftWorld was seeded from last frame's
+local paw re-based on this frame's root, teleporting the paw one
+root step forward at liftoff -- now seeded from the planted
+anchor. (2) The stale-lift guard compared against the same
+re-based point with a 0.10u threshold; at the 6.2 u/s cap the
+root step is 0.103u, so the guard fired on every fresh liftoff at
+full speed and re-introduced the teleport -- the comparison point
+is now last frame's paw world (rootG - vel*dt). After: worst
+slip over 6 directions x 5 speeds x sizes 58/91 is 6.8% (slow
+vertical, hind-leg rig sway), 0.6-2.6% at the direction-limit
+speeds, under the 10% harness threshold everywhere.
+
+Purr slide: replica 0.0302 (threshold <0.03), worst hind-left at
+t=1.242s, already in swing but paw centre only 0.0012 above its
+floor height because thick-leg radius (0.09) nearly equals the
+0.075 step lift. Pose-space slide is 0.0039. Raising turning()
+lift 0.075 -> 0.09 gives slide 0.0241, near 100%. All six web
+suites pass. CI run 32 (43ca37a) still failed before this fix;
+annotations were rate-limited, touch NG remains the known open
+item.

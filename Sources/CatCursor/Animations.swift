@@ -494,7 +494,14 @@ enum Anim {
         let swing: Float = 0.4, n = turnSteps, i = floor(u - late), f = clamp01((u - late - i) / swing), k = f * f * (3 - 2 * f)
         func planted(_ i: Float) -> Float { i <= 0 ? 0 : i >= n ? n : i - 1 + late + swing / 2 + 0.5 }
         func wide(_ i: Float) -> Float { i <= 0 || i >= n ? 1 : 1.35 }
-        let up = i < 0 || i >= n ? 0 : sin(f * .pi) * 0.075
+        // Lift 0.075 -> 0.09 (2027-01-01): at the fork's thick-leg
+        // radius the paw centre rests at 0.09, so a 0.075 lift kept
+        // the centre within 0.004 of its floor height well into
+        // swing while the paw was already travelling sideways --
+        // measured purr slide 0.0302 (harness threshold 0.03) vs
+        // 0.0241 with the higher step. A stepping cat clears the
+        // ground before it swings the paw across.
+        let up = i < 0 || i >= n ? 0 : sin(f * .pi) * 0.09
         return (V3(base.x, base.y * lerp(wide(i), wide(i + 1), k), base.z + up), (lerp(planted(i), planted(i + 1), k) - u) / n * tau)
     }
 

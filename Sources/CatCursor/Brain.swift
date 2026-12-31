@@ -1186,8 +1186,16 @@ final class Brain {
                 // root at full speed while z was still low.
                 if pawWasStance[i] {
                     pawLiftLocal[i] = pawLastLocal[i]
-                    pawLiftWorld[i] = rootG + D2(cs * Double(pawLastLocal[i].x) - sn * Double(pawLastLocal[i].y),
-                                                 sn * Double(pawLastLocal[i].x) + cs * Double(pawLastLocal[i].y))
+                    // Lift from the planted anchor itself, not from
+                    // last frame's local paw re-based on this frame's
+                    // root: that re-basing teleported the paw forward
+                    // by one root step at liftoff (measured slip ~1.0
+                    // on the liftoff frame, harness slip 12-17% at
+                    // run speed while true stance slip was ~1%,
+                    // 2027-01-01). A real paw leaves the ground from
+                    // where it was planted.
+                    pawLiftWorld[i] = pawAnchor[i] ?? (rootG + D2(cs * Double(pawLastLocal[i].x) - sn * Double(pawLastLocal[i].y),
+                                                 sn * Double(pawLastLocal[i].x) + cs * Double(pawLastLocal[i].y)))
                 }
                 // Swing progress must run in the direction turnU
                 // actually travels: turning the other way, tf
@@ -1204,7 +1212,16 @@ final class Brain {
                 // stale spot (measured 0.26u/frame).
                 if k < 0.25 {
                     let l = pawLastLocal[i]
-                    let lastW = rootG + D2(cs * Double(l.x) - sn * Double(l.y),
+                    // Last frame's paw in world space: pawLastLocal
+                    // belongs to last frame's root, so re-basing it
+                    // on this frame's root shifts it one root step
+                    // forward -- at the 6.2 u/s cap that step is
+                    // 0.103u, past the 0.10 stale threshold, so the
+                    // guard fired on every fresh liftoff at full
+                    // speed and re-introduced the liftoff teleport
+                    // (measured slip 0.88 on liftoff frames at the
+                    // harness limit speed, 2027-01-01).
+                    let lastW = rootG - vel * Double(dt) + D2(cs * Double(l.x) - sn * Double(l.y),
                                            sn * Double(l.x) + cs * Double(l.y))
                     if simd_length(pawLiftWorld[i] - lastW) > 0.10 {
                         pawLiftWorld[i] = lastW
