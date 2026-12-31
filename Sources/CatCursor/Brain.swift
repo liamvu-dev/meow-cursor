@@ -964,9 +964,17 @@ final class Brain {
     /// swing paw blends from its lift-off spot to the authored
     /// placement. Without this, procedural paws rotate/translate
     /// with the rig and skate (measured stance slip 0.65-1.16 u/s
-    /// circling close, vs 0.02 u/s straight). Stepping turns pin
-    /// paws via pawTurn instead, so weight fades out as turnBlend
-    /// rises. Click/drag paws are never touched (press/drag modes
+    /// circling close, vs 0.02 u/s straight). The anchor weight
+    /// used to fade out as turnBlend rose (stepping turns pin paws
+    /// via pawTurn), but measured 2027-01-01 the residual tight-
+    /// circle slip lived exactly in that blend (0.19-0.22 u/s at
+    /// partial blend vs 0.015 steady), and keeping the anchor at
+    /// full weight through the turn cut slip r=0.8 w=1 0.104 ->
+    /// 0.069, r=1.5 w=1.2 0.068 -> 0.016, r=0.8 w=2.5 0.084 ->
+    /// 0.019 u/s with root path unchanged: a planted paw stays
+    /// planted while the body turns around it, like a real cat
+    /// shifting weight before lifting (Lavoie et al. 1995).
+    /// Click/drag paws are never touched (press/drag modes
     /// excluded), preserving click accuracy.
     /// Final anatomical safeguard for locomotion/press/drag poses:
     /// mode-blend deltas and swing interpolation can still carry a
@@ -1017,7 +1025,7 @@ final class Brain {
             }
         }
         guard active else { reseed(); return }
-        let weight = smooth(0.25, 0.85, moving) * (1 - clamp01(turnBlend))
+        let weight = smooth(0.25, 0.85, moving)
         guard weight > 0.001 else { reseed(); return }
         let walkOff: [Float] = [0.25, 0.75, 0, 0.5]
         let runOff: [Float] = [0.52, 0.62, 0, 0.1]

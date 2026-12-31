@@ -401,3 +401,27 @@ motion 9, stationary 25, gaze 16, circle 10, click-drag 18 --
 14. No velocity discontinuity: |accel| never exceeds brake cap
     outside the arrival deadband; a flick across the cat must
     brake through the steering integrator, not a cap clamp.
+
+## Blend-phase slip fix (2027-01-01 02:27 session)
+
+Research: a real cat shifts weight onto the supporting limbs
+before lifting a paw -- vertical ground-reaction force rises and
+the scapula/pelvis lifts just prior to swing (Lavoie, McFadyen &
+Drew 1995, PMID 8542976). A planted paw does not fade its grip
+while the body reorients around it.
+
+Measurement (web Brain, tight circles): residual stance slip
+lived in the stepTurn blend, not steady state -- r=0.8 w=1 slip
+0.19-0.22 u/s at partial turnBlend / within 0.4 s of a toggle vs
+0.015-0.057 steady; r=1.5 w=1.2 the same pattern. TurnBlend tau
+(0.04-0.25), stepTurn exit (0.10-0.35) and entry (0.40-0.65)
+thresholds were all tried: none improved every radius. The lever
+was the ground-anchor weight fading with turnBlend: keeping the
+anchor at full weight through the turn (one parameter, fade
+factor 1 -> 0, Swift + web) cut slip r=0.8 w=1 0.104 -> 0.069,
+r=1.5 w=1.2 0.068 -> 0.016, r=0.8 w=2.5 0.084 -> 0.019,
+r=1.5 w=2.5 0.016 (root path 0, stationary), far r=6 w=0.5
+unchanged 0.001; root paths identical at every radius. Suites:
+motion 9, stationary 24, gaze 15, circle 9, click-drag 18 PASS,
+0 FAIL. Remaining r=0.8 w=1 slip 0.069 is mostly blend-low /
+post-toggle samples; next lever would be dwell, not tau.
