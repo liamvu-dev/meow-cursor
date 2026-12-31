@@ -107,6 +107,22 @@ final class Brain {
     private var pointerBearing: Float = -.pi / 4, pointerErr: Float = 0
     private var pawAnchor: [D2?] = [nil, nil, nil, nil]
     private var pawWasStance = [false, false, false, false]
+    private var bodyPhase: Float = 0
+    private var gaitDir: Float = 1
+    // Press approach / drag grip (user 2026-12-31: clicking or
+    // hold-dragging while running stretched legs long / made them
+    // jump). Root causes measured on web logic: Brain.reach allowed
+    // the paw target 0.8 units from the shoulder (drag 0.6) while
+    // chibi front legs total 0.18 -- up to 4.4x IK reach, forearm
+    // capsule stretched; and stance-paw anchors went stale across
+    // press/drag, teleporting a paw up to 9.6 units in one frame on
+    // release. Fixes: anatomical target clamp in reach(), the cat
+    // steps closer while pressing/gripping (pressApproach scales the
+    // clearance offset), grip slips with hysteresis when the pointer
+    // is too far/fast, anchors re-seed while inactive.
+    private var pressApproach: Float = 0
+    private var pressHeldT: Float = 0
+    private var gripBlend: Float = 0
     private var pawLiftLocal = [V3](repeating: .zero, count: 4)
     private var pawLastLocal = [V3](repeating: .zero, count: 4)
     private var pawLiftWorld = [D2](repeating: .zero, count: 4)
@@ -196,6 +212,7 @@ final class Brain {
         c.gait = gait; c.run = run; c.moving = moving; c.spin = spin; c.side = side; c.leg = physique.leg
         c.press = pressed; c.blink = bump(Float(blinkT) / 0.16)
         c.turnU = turnU; c.turnBlend = turnBlend
+        c.bodyPhase = bodyPhase; c.grip = gripBlend; c.gaitDir = gaitDir
         c.target = reach((pointer - root) / unit)
         var p = pose(c)
         applySecondary(&p)
@@ -205,6 +222,7 @@ final class Brain {
         let turn = unrolling ? 1 - smooth(0, blendTime * 0.6, blendAge) : k
         let pitch = delta.pitch * turn; p = p + delta * k; p.pitch += pitch - delta.pitch * k
         applyGroundPaws(&p, unit)
+        clampPawsAnatomical(&p)
         last = p
 
         // ---- 輸出 ----
@@ -579,9 +597,16 @@ final class Brain {
         while i < table.count - 2, deg > table[i + 1].0 { i += 1 }
         let a = table[i], b = table[i + 1], k = Double(clamp01((deg - a.0) / (b.0 - a.0)))
         // 拖曳時點擊點是毛線球的中心，放在地上推
-        let g = Rig.project(V3(0.50 * cos(yaw), 0.50 * sin(yaw), Brain.ballZ)), d = Double(dragBlend)
+        // Pressing/gripping, the cat steps closer than the clearance
+        // offset: stub legs cannot reach the click point from the
+        // full offset (that was the stretched-leg bug), so the body
+        // pounces in and the paw lands within anatomical reach.
+        let approachScale = max(0.5, min(1, 0.25 + 0.62 * Double(physique.leg)))
+        let ballForward = Float(lerpD(0.50, max(0.28, 0.50 * approachScale + 0.02), Double(pressApproach)))
+        let g = Rig.project(V3(ballForward * cos(yaw), ballForward * sin(yaw), Brain.ballZ)), d = Double(dragBlend)
         let away = D2(Double(cos(yaw)), Double(sin(yaw) * Rig.sinB)) * Double(backOff) + bodyRoom(yaw)
-        let free = D2((a.1 + (b.1 - a.1) * k) * sign, a.2 + (b.2 - a.2) * k) + away
+        var free = D2((a.1 + (b.1 - a.1) * k) * sign, a.2 + (b.2 - a.2) * k) + away
+        free *= lerpD(1, approachScale, Double(pressApproach))
         return free + (D2(Double(g.x), Double(g.y)) - free) * d
     }
 
@@ -726,6 +751,26 @@ final class Brain {
         // at 2.3 u/s, yaw swinging 1.4 rad, never settling).
         let pointerGround = groundDelta(pointer - root, unit)
         let insideBody = simd_length(pointerGround) < 0.80
+        // Press approach + drag grip state (see pressApproach note).
+        // Quick click while settled/anchored: paw only, body does
+        // not move (stationary-lock behaviour). Approach steps in
+        // only when running, dragging, or the press is held.
+        if (press == .pawL || press == .pawR) && pressed > 0.99 { pressHeldT += dt } else if press == nil { pressHeldT = 0 }
+        let pressTarget: Float = (dragging
+            || ((press == .pawL || press == .pawR)
+                && (anchorPointer == nil || pressHeldT > 0.22))) ? 1 : 0
+        pressApproach += (pressTarget - pressApproach) * ease(dt, 0.18)
+        if pressApproach < 0.001 { pressApproach = 0 }
+        if mode == .drag {
+            let pDist = simd_length(pointerGround), pSpeed = simd_length(pointerVel)
+            let gripTarget: Float = gripBlend > 0.5
+                ? (pDist < 1.45 && pSpeed < 6.2 ? 1 : 0)
+                : (pDist < 1.05 && pSpeed < 4.8 ? 1 : 0)
+            gripBlend += (gripTarget - gripBlend) * ease(dt, 0.12)
+        } else {
+            gripBlend += (0 - gripBlend) * ease(dt, 0.08)
+            if gripBlend < 0.001 { gripBlend = 0 }
+        }
         var goal = (perceivedSmooth ?? perceived) - offset(yaw) * unit
         goalDelta = groundDelta(goal - root, unit)
         var dist = simd_length(goalDelta)
@@ -756,7 +801,7 @@ final class Brain {
             // anchor stops with it and the cat settles for good.
             if insideBody, press == nil { anchor = pointer; anchorPointer = pointer }
             let pointerMoved = simd_distance(pointer, anchor)
-            let pressFar = press != nil && dist > 0.35
+            let pressFar = press != nil && dist > 0.8
             if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging
                 || simd_length(pointerVel) > 2.5 {
                 anchorPointer = nil; settled = false
@@ -800,7 +845,7 @@ final class Brain {
         switch mode {
         case .move, .meow: cap = Motion.maxRun
         case .pawL, .pawR, .both: cap = Motion.maxPress
-        case .drag: cap = Motion.maxDrag
+        case .drag: cap = lerpD(Motion.maxRun, Motion.maxDrag, Double(gripBlend))
         default: cap = 0
         }
         if playing != nil { cap = 0 }
@@ -842,7 +887,7 @@ final class Brain {
         }
         if cap > 0, dist > 0.02, !stepTurn {
             let arrive = min(cap, dist / Motion.arriveTau)
-            if (mode == .move || mode == .meow) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag) && !anchored {
                 // Nonholonomic drive (anchored arrival/retreat is a
                 // small sidestep/back-up adjustment with frozen
                 // facing, so it keeps direct desired velocity): a cat accelerates along its
@@ -889,7 +934,7 @@ final class Brain {
             if dl > maxDa { da *= maxDa / dl }
             accel += da
             vel += accel * h
-            if (mode == .move || mode == .meow) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag) && !anchored {
                 // Ground friction kills sideways velocity fast: paws
                 // grip, the body cannot be dragged laterally.
                 let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
@@ -915,18 +960,57 @@ final class Brain {
     /// paws via pawTurn instead, so weight fades out as turnBlend
     /// rises. Click/drag paws are never touched (press/drag modes
     /// excluded), preserving click accuracy.
+    /// Final anatomical safeguard for locomotion/press/drag poses:
+    /// mode-blend deltas and swing interpolation can still carry a
+    /// paw outside IK reach even with clamped targets/anchors
+    /// (measured 1.35x hind after drag release). Rest poses
+    /// (sit/lie/sleep/stretch/both) keep their authored paws.
+    private func clampPawsAnatomical(_ p: inout Pose) {
+        guard [.move, .meow, .pawL, .pawR, .drag].contains(mode) else { return }
+        let leg = physique.leg
+        let centres = [V3(0.20, 0.07, 0.36 + 0.34 * (leg - 1)),
+                       V3(0.20, -0.07, 0.36 + 0.34 * (leg - 1)),
+                       V3(-0.25, 0.106, 0.20), V3(-0.25, -0.106, 0.20)]
+        let radii: [Float] = [0.36 * leg * 1.08, 0.36 * leg * 1.08,
+                              0.38 * leg * 1.02, 0.38 * leg * 1.02]
+        var paws = [p.pawFL, p.pawFR, p.pawHL, p.pawHR]
+        for i in 0..<4 {
+            let turn = p.pawTurn[i], tc = cos(turn), ts = sin(turn)
+            var q = V3(paws[i].x * tc - paws[i].y * ts,
+                       paws[i].x * ts + paws[i].y * tc, paws[i].z)
+            let d = q - centres[i], l = simd_length(d)
+            if l > radii[i] { q = centres[i] + d * (radii[i] / l) }
+            paws[i] = V3(q.x * tc + q.y * ts, -q.x * ts + q.y * tc, q.z)
+        }
+        p.pawFL = paws[0]; p.pawFR = paws[1]; p.pawHL = paws[2]; p.pawHR = paws[3]
+    }
+
     private func applyGroundPaws(_ p: inout Pose, _ unit: Double) {
         let active = (mode == .move || mode == .meow) && press == nil
             && playing == nil && !settled && moving > 0.05
-        guard active else {
-            pawWasStance = [false, false, false, false]
-            pawAnchor = [nil, nil, nil, nil]
-            return
-        }
-        let weight = smooth(0.25, 0.85, moving) * (1 - clamp01(turnBlend))
-        guard weight > 0.001 else { return }
         let rootG = D2(root.x / unit, root.y / (unit * Double(Rig.sinB)))
         let cs = Double(cos(yaw)), sn = Double(sin(yaw))
+        // Re-seed lift/last state from the authored paws whenever
+        // ground pinning is inactive (press/drag/settled): stale
+        // lift-world points from before a click/drag teleported a
+        // paw up to 9.6 units in one frame on release (measured).
+        func reseed() {
+            pawWasStance = [false, false, false, false]
+            pawAnchor = [nil, nil, nil, nil]
+            let authored = [p.pawFL, p.pawFR, p.pawHL, p.pawHR]
+            for i in 0..<4 {
+                let turn = p.pawTurn[i], tc = Double(cos(turn)), ts = Double(sin(turn))
+                let q = authored[i]
+                let local = V3(Float(Double(q.x) * tc - Double(q.y) * ts),
+                               Float(Double(q.x) * ts + Double(q.y) * tc), q.z)
+                pawLastLocal[i] = local; pawLiftLocal[i] = local
+                pawLiftWorld[i] = rootG + D2(cs * Double(local.x) - sn * Double(local.y),
+                                             sn * Double(local.x) + cs * Double(local.y))
+            }
+        }
+        guard active else { reseed(); return }
+        let weight = smooth(0.25, 0.85, moving) * (1 - clamp01(turnBlend))
+        guard weight > 0.001 else { reseed(); return }
         let bases = [V3(0.18, 0.075, Anim.pawZ), V3(0.18, -0.075, Anim.pawZ),
                      V3(-0.27, 0.085, Anim.pawZ), V3(-0.27, -0.085, Anim.pawZ)]
         let walkOff: [Float] = [0.25, 0.75, 0, 0.5]
@@ -952,9 +1036,16 @@ final class Brain {
                 }
                 let a = pawAnchor[i]! - rootG
                 var local = V3(Float(cs * a.x + sn * a.y), Float(-sn * a.x + cs * a.y), Anim.pawZ)
-                let reach = simd_length(local - bases[i])
-                if reach > 0.34 {
-                    local = bases[i] + (local - bases[i]) * (0.34 / reach)
+                // Anatomical anchor clamp: a planted paw the body
+                // has turned/moved away from must slide/replant, not
+                // stretch the leg (measured hind reach 2.96x after
+                // drag release with the old 0.34-from-base clamp).
+                let shoulderApprox = V3(i < 2 ? 0.17 : -0.25,
+                                        (i % 2 == 0 ? 0.106 : -0.106), i < 2 ? 0.18 : 0.19)
+                let maxReach = (i < 2 ? 0.36 : 0.38) * physique.leg * 1.02
+                let reach = simd_length(local - shoulderApprox)
+                if reach > maxReach {
+                    local = shoulderApprox + (local - shoulderApprox) * (maxReach / reach)
                     pawAnchor[i] = rootG + D2(cs * Double(local.x) - sn * Double(local.y),
                                               sn * Double(local.x) + cs * Double(local.y))
                 }
@@ -1019,11 +1110,21 @@ final class Brain {
         let groundRate = max(abs(along), turnStep)
         let r = groundRate / cycle, knee = cap * 0.8
         let rate = r < knee ? r : knee + cap * 0.2 * (1 - exp(-(r - knee) / (cap * 0.2)))
-        gait += (along < -0.05 ? -rate : rate) * min(dt, 0.1)
+        // Phase always advances; stride direction eases through 0
+        // instead of rewinding phase (see AnimContext.gaitDir).
+        gaitDir += ((along < -0.05 ? -1 : 1) - gaitDir) * ease(dt, 0.12)
+        gait += rate * min(dt, 0.1)
+        // Body bound/sway phase at believable frequency, decoupled
+        // from leg cadence (see AnimContext.bodyPhase).
+        let walkFreq = min(2.4, speed / 1.05), runFreq = min(2.9, speed / 2.3)
+        let bodyFreq = stepTurn ? 0 : lerp(walkFreq, runFreq, run)
+        bodyPhase += bodyFreq * min(dt, 0.1)
         if playing == .move || playing == .drag {
             run = playing == .move ? smooth(1.2, 1.5, playT) : 0; moving = 1; gait += 2 * min(dt, 0.1)
+            bodyPhase += 2 * min(dt, 0.1)
         }
         gait -= gait.rounded(.down)
+        bodyPhase -= bodyPhase.rounded(.down)
     }
 
     /// 毛線球的半徑（pt），unit 是貓的大小。Marker 畫的也用這個，才滾得準
@@ -1058,14 +1159,24 @@ final class Brain {
         func limit(_ q: V3, _ from: V3, _ most: Float) -> V3 {
             let d = q - from, l = simd_length(d); return l > most ? from + d * (most / l) : q
         }
-        if mode == .drag { return limit(onRay(Brain.ballZ), V3(0.2, 0, 0.25), 0.6) }
+        // Anatomical clamp (fork): front legs total 0.36*leg in Rig
+        // (0.18 at chibi leg 0.5). The authored limits (0.8 press /
+        // 0.6 drag from the shoulder) stretched the forearm capsule
+        // to 2-4x its segment -- the long/jumping leg bug when
+        // clicking or hold-dragging while running (user 2026-12-31,
+        // repo-wide: web port reproduced Swift exactly). The cat
+        // steps closer instead (pressApproach) and swats/grips only
+        // within reach; a far click is pounced toward, not touched
+        // instantly by a telescoping leg.
+        let legTotal = 0.36 * physique.leg
+        if mode == .drag { return limit(onRay(Brain.ballZ), V3(0.2, 0, 0.25), legTotal * 0.95) }
         let shoulder = V3(0.2, mode == .pawR ? -0.07 : 0.07, 0.36 + 0.34 * (physique.leg - 1))
         let a = onRay(0), b = onRay(1) - a
         let more = max(0, room.top) // 頭大、腿長時點擊點比較遠，手也要伸得比較長
         let q = onRay(max(0.035, min(1.1 + more, simd_dot(shoulder - a, b) / simd_dot(b, b))))
         // 手掌中心退一點，讓指尖剛好壓在點擊點上
         let d = q - shoulder, l = max(simd_length(d), 1e-3)
-        return limit(q - d / l * 0.03, shoulder, 0.8 + more)
+        return limit(q - d / l * 0.03, shoulder, legTotal * 1.05)
     }
 
     // MARK: - 姿勢

@@ -33,6 +33,25 @@ struct AnimContext {
     /// not touching the ground).
     var turnU: Float = 0
     var turnBlend: Float = 0
+    /// Fork: body bound/sway phase (cycles), decoupled from leg gait.
+    /// Legs cycle at up to ~14 Hz at run speed (short stride, fast
+    /// cadence the user asked for); locking spine arch/lift/bob to
+    /// that phase made the whole body jolt at 14 Hz with 0.07-unit
+    /// lift amplitude (user 2026-12-31: running fast, body jerks).
+    /// Brain advances this at a believable bound frequency
+    /// (<= ~2.9 Hz); -1 = preview contexts, fall back to gait.
+    var bodyPhase: Float = -1
+    /// Fork: drag grip 0...1. 1 = both front paws gripping the
+    /// pointer/ball, 0 = grip slipped (pointer too far/fast), cat
+    /// chases in a normal gait instead of stretching its legs to a
+    /// far pin target. Brain drives it with hysteresis.
+    var grip: Float = 1
+    /// Fork: stride direction -1...1. Gait phase itself always
+    /// advances; reversing the phase when momentum pointed backward
+    /// rewound swing paws to their lift-off spots and teleported
+    /// them on replant (measured hind reach 2.61x after drag
+    /// release). Brain eases this through 0 on direction changes.
+    var gaitDir: Float = 1
 }
 
 enum Anim {
@@ -150,21 +169,24 @@ enum Anim {
         let gs = gaitScale(c.leg)
         func step(_ base: V3, _ off: Float) -> V3 {
             let (x, z) = foot(c.gait + off, stride: 0.09 * gs, lift: 0.075 * gs, stance: 0.6)
-            return base + V3(x, 0, z)
+            return base + V3(x * c.gaitDir, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawFL = step(s.pawFL, 0.25)
         p.pawHR = step(s.pawHR, 0.5); p.pawFR = step(s.pawFR, 0.75)
-        let a = c.gait * tau
+        // Body sway runs on bodyPhase (<= ~2.4 Hz), not leg gait
+        // (~10 Hz at walk speed): sway locked to gait read as body
+        // vibration, not waddle (user 2026-12-31).
+        let a = (c.bodyPhase >= 0 ? c.bodyPhase : c.gait) * tau
         // Fork: stub legs waddle. The sway/bob below were authored for the
         // standard skeleton and disappear under the chibi body, so amplify
         // them and add a whole-body roll, all scaled by (1 - leg): at
         // leg 0.5 roll is +-0.055 rad (paw ground shift ~0.006, far under
         // the toe radius) and leg = 1 keeps the original numbers exactly.
-        let stub = max(0, 1 - c.leg), sway = 1 + 1.2 * stub, bob = 1 + 1.6 * stub
+        let stub = max(0, 1 - c.leg), sway = 1 + 1.2 * stub, bob = 1 + 0.8 * stub
         p.roll = 0.11 * stub * sin(a)
-        p.hip += V3(0, sin(a) * 0.012 * sway, cos(a * 2) * 0.010 * bob)
-        p.chest += V3(0, -sin(a) * 0.012 * sway, cos(a * 2 + 1.2) * 0.010 * bob)
-        p.head += V3(cos(a * 2) * 0.008 * bob, -sin(a) * 0.006 * sway, cos(a * 2 + 1.6) * 0.012 * bob - 0.01)
+        p.hip += V3(0, sin(a) * 0.012 * sway, cos(a * 2) * 0.007 * bob)
+        p.chest += V3(0, -sin(a) * 0.012 * sway, cos(a * 2 + 1.2) * 0.007 * bob)
+        p.head += V3(cos(a * 2) * 0.006 * bob, -sin(a) * 0.006 * sway, cos(a * 2 + 1.6) * 0.008 * bob - 0.01)
         p.tailPitch = 0.95; p.tailCurl = 0.09 + sin(a) * 0.03
         p.tailYaw = sin(a) * 0.16; p.tailYawCurl = sin(a - 0.9) * 0.07
         return p
@@ -174,15 +196,19 @@ enum Anim {
         var p = s
         func step(_ base: V3, _ off: Float) -> V3 {
             let (x, z) = foot(c.gait + off, stride: 0.17 * c.leg, lift: 0.12 * c.leg, stance: 0.42)
-            return base + V3(x, 0, z)
+            return base + V3(x * c.gaitDir, 0, z)
         }
         p.pawHL = step(s.pawHL, 0); p.pawHR = step(s.pawHR, 0.1)
         p.pawFL = step(s.pawFL, 0.52); p.pawFR = step(s.pawFR, 0.62)
-        let a = c.gait * tau
+        // Bound cycle on bodyPhase (<= ~2.9 Hz, one arch per bound),
+        // not leg gait (~14 Hz): arch/lift/bob at gait frequency was
+        // the fast-run body jolt (chest z amplitude 0.076 at 14 Hz,
+        // lift acceleration spikes ~700 u/s^2 from max(0,sin) kinks).
+        let a = (c.bodyPhase >= 0 ? c.bodyPhase : c.gait) * tau
         let ext = sin(a + 0.6)
-        p.hip += V3(-0.03 * ext - 0.02, 0, 0.035 * sin(a + 2.2) - 0.03)
-        p.chest += V3(0.05 * ext + 0.02, 0, 0.035 * sin(a - 0.9) - 0.04)
-        p.head += V3(0.05 * ext + 0.07, 0, 0.025 * sin(a - 1.4) - 0.10)
+        p.hip += V3(-0.02 * ext - 0.02, 0, 0.02 * sin(a + 2.2) - 0.03)
+        p.chest += V3(0.035 * ext + 0.02, 0, 0.02 * sin(a - 0.9) - 0.04)
+        p.head += V3(0.035 * ext + 0.07, 0, 0.015 * sin(a - 1.4) - 0.10)
         // Fork: stub legs bound instead of striding longer. Run stride
         // stays scaled by leg: at leg 0.5 the IK reach ratio is already
         // 1.081 vs the standard cat's 1.065, and sqrt(leg) stride would
@@ -194,8 +220,11 @@ enum Anim {
         // in the elbow ground clamp), so paw targets, IK reach and
         // Brain's gait cycle are untouched. leg >= 1 is unchanged.
         let stub = max(0, 1 - c.leg)
-        p.arch = -0.05 * ext * (1 + 0.8 * stub)
-        p.lift = max(0, sin(a + 1.2)) * 0.05 * (1 + 0.9 * stub)
+        p.arch = -0.035 * ext * (1 + 0.4 * stub)
+        // Smooth airborne hump: (0.5+0.5sin)^1.5 has no derivative
+        // kink where max(0,sin) used to slam lift acceleration.
+        let air = 0.5 + 0.5 * sin(a + 1.2)
+        p.lift = air * sqrt(air) * 0.032 * (1 + 0.5 * stub)
         p.earBack = 0.55
         p.tailPitch = 0.25 + sin(a) * 0.12; p.tailCurl = 0.03 - sin(a + 0.6) * 0.05
         p.tailYaw = 0; p.tailYawCurl = 0
@@ -255,14 +284,30 @@ enum Anim {
 
     /// 拖曳：兩隻前手搭在毛線球上緣，屁股抬高往前推。
     static func drag(_ c: AnimContext) -> Pose {
-        var p = move(c)
+        let base = move(c)
+        var p = base
         let w = sin(c.time * 7) * 0.04
         p.chest = V3(0.13, 0, 0.31); p.hip = V3(-0.23, w * 0.4, 0.40)
         p.head = V3(0.22, 0, 0.55); p.headPitch = -0.15
-        p.pawFL = c.target + V3(-0.07, 0.08, 0.17 + w * 0.4); p.pawFR = c.target + V3(-0.07, -0.08, 0.17 - w * 0.4)
+        // Paw offsets pulled in/down from the authored (-0.07, +-0.08,
+        // +0.17): with the anatomical target clamp in Brain.reach the
+        // old offsets still stretched stub front legs to ~1.4x reach.
+        p.pawFL = c.target + V3(-0.10, 0.08, 0.10 + w * 0.4); p.pawFR = c.target + V3(-0.10, -0.08, 0.10 - w * 0.4)
+        // Per-paw anatomical clamp: a sideways drag target puts one
+        // paw across the body (measured 1.44x reach) even when the
+        // target centre is clamped in Brain.reach.
+        let maxReach = 0.36 * c.leg * 1.05
+        func clampPaw(_ q: V3, _ side: Float) -> V3 {
+            let sh = V3(0.17, side * 0.106, 0.18), d = q - sh, l = simd_length(d)
+            return l > maxReach ? sh + d * (maxReach / l) : q
+        }
+        p.pawFL = clampPaw(p.pawFL, 1); p.pawFR = clampPaw(p.pawFR, -1)
         p.pin = 1; p.tailPitch = 1.15; p.tailYaw = sin(c.time * 6) * 0.35; p.tailYawCurl = sin(c.time * 6 - 1) * 0.08
         p.earBack = 0; p.lift = 0; p.arch = -0.03
-        return p
+        // Grip slipped (pointer far/fast): blend back to the chase
+        // gait instead of pinning paws to a far target (leg stretch
+        // / jumping, user 2026-12-31). Brain drives c.grip.
+        return Pose.mix(base, p, clamp01(c.grip))
     }
 
     static func sit(_ c: AnimContext) -> Pose {

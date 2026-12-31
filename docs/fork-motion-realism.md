@@ -103,7 +103,7 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Max walk | 2.4 u/s (209 pt/s) | ~walk/trot boundary ratio, snappier than literal scale |
 | Max run | 6.2 u/s (539 pt/s), hard cap | Fixed own speed; matches gait frequency cap at leg 0.5 |
 | Max press/pounce | 7.0 u/s | Click chase is a pounce, still finite |
-| Max drag | 5.4 u/s | Pushing the yarn ball is loaded locomotion |
+| Max drag | 5.4 u/s grip, 6.2 slipped | Pushing the yarn ball is loaded locomotion; grip slips when pointer far/fast, cat chases and re-grips |
 | Acceleration | 12 u/s² | 0→run in ~0.6 s with jerk limit |
 | Brake | 16 u/s² | Stop from run ≈ 0.4 s / ≈ 1.2 u, plus settle |
 | Jerk | 90 u/s³ | Acceleration continuity, no speed-graph corners |
@@ -134,11 +134,11 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
 | Zigzag ±1.2 u around cat | speed ≈ 28 u/s, yaw 18 rad/s, total yaw travel ≈ 30.6 rad/4 s | speed ≤ 3.6 u/s, yaw ≤ 3.6 rad/s, cat manoeuvres near goal |
 | Pointer stops after 4 u/s | cat glued to pointer | brakes, settles at goal, no oscillation |
 | Wake from sleep, far target | instant chase at unbounded speed | first steps ≈ 1.3 s after trigger, near-full speed ≈ 2.3 s |
-| Click far / drag fast | unbounded | pounce ≤ 7.0 u/s, drag ≤ 5.4 u/s |
+| Click far / drag fast | unbounded | pounce ≤ 7.0 u/s, drag grip ≤ 5.4, slipped chase ≤ 6.2 u/s |
 
 ## Realism criteria (re-test every scheduled session)
 
-1. Speed never exceeds mode cap (move 6.2, press 7.0, drag 5.4 u/s)
+1. Speed never exceeds mode cap (move 6.2, press 7.0, drag grip 5.4 / slipped chase 6.2 u/s)
    in flick/reversal/zigzag/drag scenarios.
 2. Yaw rate never exceeds cap for current speed; 180° reversal at
    run takes 0.8–1.8 s, trajectory has no sharp V.
@@ -311,3 +311,60 @@ Honest note: very close fast circle r=0.8 w=2.5 stance slip mean
 rose 0.002 -> 0.15 u/s (cat now keeps up and exits/re-enters the
 stepping turn); still far below the 0.65-1.16 u/s pre-ground-contact
 values. Mac feel unverified (Linux); user feel-tests the web demo.
+
+## Click/drag leg stretch + fast-run body jolt (2026-12-31, user reports)
+
+User: clicking or hold-dragging (text select) while the cat runs
+toward the cursor made legs stretch long / jump around; asked repo
+or web only. Verdict: **repo-wide** -- Swift `Brain.reach` and the
+web port were identical: paw target allowed 0.8 units from the
+shoulder (drag centre 0.6) while chibi front legs total
+0.36*leg = 0.18, so the forearm capsule stretched 2-4x. Measured
+before (web-logic node tests, same logic as Swift): click ahead
+running reach/segment 17.7x (incl. stale-anchor teleport), click
+side 25.0x, drag-select 57.8x with 1.24 u/frame paw jump, repeated
+clicks 12.0x / 2.09 u/frame, settled click 2.25x, settled slow
+drag 9.84x / 1.69 u/frame. Second mechanism: stance-paw lift-world
+anchors went stale across press/drag and teleported a paw up to
+9.6 u in one frame on release; third: gait phase rewound when
+momentum pointed backward, swinging paws back to lift-off spots.
+
+Fix (Swift + web mirror): anatomical target clamp in `reach()`
+(press 1.05x, drag centre 0.95x leg total), per-paw drag clamp,
+press approach -- the cat steps closer than the clearance offset
+while pressing/dragging (approach scale 0.25+0.62*leg, ball forward
+0.50->~0.30) so the paw lands within reach; a far click is pounced
+toward and swatted when in range, never touched by a telescoping
+leg; quick click while settled/anchored stays paw-only (body does
+not move), holding >0.22 s steps in. Drag grip slips with
+hysteresis (release >1.45 u or pointer >6.2 u/s, re-grip <1.05 u
+and <4.8 u/s): grip cap 5.4 u/s, slipped chase 6.2 u/s, pose blends
+to chase gait. Nonholonomic drive extended to paw/drag modes.
+Stance anchors re-seed from authored paws while inactive and clamp
+anatomically; final `clampPawsAnatomical` safeguard; gait phase
+always advances, stride direction (`gaitDir`) eases through 0.
+
+After: click ahead reach 1.12x, side 1.19x, drag-select 1.02x,
+repeated clicks 1.12x, settled click 1.07x, settled drag 1.17x;
+rendered segment <=1.26x; paw jump <=0.151 u/frame in all
+scenarios. Suites: click-drag 18, motion 9, stationary 25, gaze
+16, circle 10 -- all pass.
+
+Fast-run body jolt (same day): spine arch/lift/bob were locked to
+leg gait phase (~14 Hz at run speed after the cadence tune) with
+lift amplitude 0.0725 u and `max(0,sin)` derivative kinks --
+chest-z amplitude 0.076 u at 14.3 Hz, acceleration ~270 u/s^2,
+lift acceleration spikes ~711 u/s^2. Fix: `bodyPhase` decoupled
+from gait, one arch per bound at <=2.9 Hz run / sway <=2.4 Hz
+walk, smooth `(0.5+0.5sin)^1.5` lift hump amplitude 0.04 u, arch
+0.14->0.084, chest/head bob reduced. After: chest-z 0.046 u at
+2.7 Hz, acceleration 5.7 u/s^2, lift acceleration 8.6 u/s^2; leg
+cadence, foot slip, max speed, turn and stationary lock unchanged.
+
+Criteria additions for scheduled sessions:
+12. Click/drag while running: rendered leg segment <=1.30x
+    anatomical, paw reach <=1.30x IK reach, paw jump <=0.35
+    u/frame (test_click_drag.js).
+13. Sustained fast run: body oscillation frequency <=3 Hz,
+    chest-z amplitude <=0.05 u, no per-step body jolt; leg
+    cadence stays at the tuned rate.
