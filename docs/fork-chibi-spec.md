@@ -201,3 +201,30 @@ instead `collar()` now takes `dh` (skull SDF at the hit point) and
 fades band/bell paint by `smoothstep(0.002, 0.010, dh)`: cheek hits
 (dh≈0) stay fur, the real band (dh≥0.01 at 100% of standard
 stand/sit/lie shell samples, ≥85% chibi in every pose) is unchanged.
+
+## Belly / ground-shadow audit (2026-12-31)
+
+The ground shadow (`Shader.swift` fmain: strength 0.26 from
+`Rig` u[4].w, `1 - smoothstep(-0.03, 0.17, mapD(g))` on the z=0.07
+plane) and the belly clearance were authored for the original cat,
+whose torso bottom stands 0.253 above ground. At the fork default
+(girth 1.86, leg 0.50) the spine drops while the torso radius grows
+to 0.223, so the belly bottom sits at z = -0.008 standing, -0.002
+sitting, -0.021 lie / -0.030 sleep, 0.000 stretch
+(sim_ground_shadow.py). That is the approved mochi form, not a
+defect: lie/sleep bellies are below z=0 for the original cat too
+(-0.023/-0.030), and the chibi toe bottom (-0.059, legThick 2.0)
+already sits lower than the belly in every pose. Slider extremes
+stay in the same band: girth 1.95/leg 0.45 belly -0.035 standing,
+girth 0.8/leg 1.3 belly +0.379.
+
+The shadow does not saturate into a blob either. Peak strength is
+0.26 for every physique (legs are near the plane), and the
+half-strength shadow width at the chest is 0.55 against a 0.45 body
+width at chibi (ratio 1.22) vs 0.37 against 0.24 for the original
+cat (ratio 1.54) -- proportionally the chibi shadow is tighter,
+because the fixed 0.20 falloff band is relatively smaller next to
+the fat body. Half-strength area doubles (0.201 -> 0.403) roughly
+with body width, as it should. Conclusion: no change to the shadow
+constants or to `rise()`; re-check only if the girth/leg defaults
+move again.
