@@ -49,6 +49,11 @@ struct Coat: Codable {
     var shapes: [Shape]
     /// 這隻貓的體型；沒寫就是標準體型。使用者在面板調的值由 Settings.dressed 蓋上去
     var physique: Physique?
+    /// 這隻貓的標準體型（cats/<id>.json 沒寫就全部是 1）。要用還沒套設定的 Coat 來問。
+    /// (Lived in PanelShape.swift until 2027-01-01; Preview.swift
+    /// uses it and scripts/check.sh compiles Preview without the
+    /// panel sources, so it belongs with the type -- CI run 27.)
+    var homePhysique: Physique { physique ?? Physique() }
     /// 關掉不畫的部位（Shape.group 的名稱）
     var hidden: [String]?
 

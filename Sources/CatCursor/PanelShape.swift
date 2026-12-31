@@ -31,10 +31,6 @@ extension Physique {
     /// 百分比看起來一樣就當作一樣
     func looksLike(_ o: Physique) -> Bool { Physique.fields.allSatisfy { abs(self[keyPath: $0.path] - o[keyPath: $0.path]) < 0.004 } }
 }
-extension Coat {
-    /// 這隻貓的標準體型（cats/<id>.json 沒寫就全部是 1）。要用還沒套設定的 Coat 來問。
-    var homePhysique: Physique { physique ?? Physique() }
-}
 extension Settings {
     /// 調整某隻貓的體型；全部回到標準就把紀錄拿掉
     func reshape(_ cat: Coat, _ p: Physique) {
