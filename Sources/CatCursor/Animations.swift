@@ -23,6 +23,16 @@ struct AnimContext {
     var leg: Float = 1
     /// 觀眾看到的是貓的哪一側：1 左側、-1 右側。尾巴、側躺、理毛都朝那側做，才看得到
     var side: Float = 1
+    /// Fork ground-contact turn: accumulated stepping-turn phase
+    /// (6 steps per revolution, same unit as Anim.turning's u) and
+    /// how much of the pose is the planted stepping turn vs gait.
+    /// Body yaw only advances through these steps when the cursor
+    /// circles close -- feet lift/place in sequence instead of the
+    /// whole rig rotating over planted paws (user 2026-12-31:
+    /// circling cursor felt like turning while being dragged, feet
+    /// not touching the ground).
+    var turnU: Float = 0
+    var turnBlend: Float = 0
 }
 
 enum Anim {
@@ -88,8 +98,44 @@ enum Anim {
 
     static func move(_ c: AnimContext) -> Pose {
         let s = stand(c)
-        guard c.moving > 0.001 else { return s }
-        return Pose.mix(s, Pose.mix(walk(c, s), run(c, s), c.run), c.moving)
+        guard c.moving > 0.001 || c.turnBlend > 0.001 else { return s }
+        let gait = Pose.mix(s, Pose.mix(walk(c, s), run(c, s), c.run), c.moving)
+        guard c.turnBlend > 0.001 else { return gait }
+        return Pose.mix(gait, stepTurn(c, s), clamp01(c.turnBlend))
+    }
+
+    /// Planted stepping turn: root stays put (Brain brakes translation
+    /// to zero), paws lift/place in sequence via turningStep, weight
+    /// shifts side to side with a small bob. Stance paws are pinned
+    /// by pawTurn counter-rotation, so yaw advances only as feet step.
+    private static func stepTurn(_ c: AnimContext, _ s: Pose) -> Pose {
+        var p = s
+        let u = c.turnU
+        let fl = turningStep(s.pawFL, u, 0), fr = turningStep(s.pawFR, u, 0.2)
+        let hr = turningStep(s.pawHR, u, 0.4), hl = turningStep(s.pawHL, u, 0.6)
+        p.pawFL = fl.paw; p.pawFR = fr.paw; p.pawHL = hl.paw; p.pawHR = hr.paw
+        p.pawTurn = SIMD4(fl.turn, fr.turn, hl.turn, hr.turn)
+        let sway = sin(u * tau), bob = cos(u * tau * 2)
+        p.roll = sway * 0.045
+        p.hip += V3(0, sway * 0.016, bob * 0.008 - 0.006)
+        p.chest += V3(0, -sway * 0.012, -bob * 0.007 - 0.006)
+        p.head += V3(0, -sway * 0.008, -bob * 0.006 - 0.004)
+        p.tailPitch = 0.9; p.tailCurl = 0.09
+        p.tailYaw = -sway * 0.12; p.tailYawCurl = -sway * 0.05
+        return p
+    }
+
+    /// Continuous version of turning() for an unbounded stepping
+    /// turn in either direction: each paw swings for 0.4 of a step,
+    /// then stays planted (pawTurn exactly cancels body yaw) for
+    /// the remaining 0.6 while the body rotates over it.
+    private static func turningStep(_ base: V3, _ u: Float, _ late: Float) -> (paw: V3, turn: Float) {
+        let swing: Float = 0.4, n = turnSteps, i = floor(u - late)
+        let f = clamp01((u - late - i) / swing), k = f * f * (3 - 2 * f)
+        func planted(_ j: Float) -> Float { j - 1 + late + swing / 2 + 0.5 }
+        let up = f < 1 ? sin(f * .pi) * 0.08 : 0
+        return (V3(base.x, base.y * 1.3, base.z + up),
+                (lerp(planted(i), planted(i + 1), k) - u) / n * tau)
     }
 
     private static func foot(_ phase: Float, stride: Float, lift: Float, stance: Float) -> (Float, Float) {

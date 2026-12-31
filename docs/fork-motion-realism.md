@@ -242,3 +242,44 @@ circling cursor mean gaze error 0.5 deg (r=3 u, 1.2 rad/s),
 speed/yaw caps intact. Anchor speed gate added: a fast sweep
 through the body no longer locks facing (only slow/stopped pointer
 on the body anchors the retreat).
+
+## Ground-contact turning (2026-12-31, user report)
+
+Circling the cursor felt like turning while being dragged, feet off
+the ground. Measured before (web Brain, cursor circles): lateral
+(sideways) velocity mean 0.52-1.06 u/s at r=0.8-1.5, stance-paw slip
+mean 0.65-1.16 u/s, yaw rate hitting the 3.6 rad/s cap at near-zero
+translation. Causes: desired velocity pointed straight at the goal
+regardless of facing (strafing), yaw rotated the whole rig over
+procedural body-frame paws, and the goal offset rotating with yaw
+kept re-aiming the chase.
+
+Fix model:
+- Nonholonomic drive: accelerate only along facing (forward drive
+  scaled by heading alignment, goal behind = brake and turn first),
+  strong lateral ground friction (tau 0.04 s), pure-pursuit yaw
+  steering toward the goal bearing. Anchored arrival/retreat keeps
+  direct desired velocity (small sidestep/back-up, frozen facing).
+- Planted stepping turn for close circling: pointer within ~2.1 u
+  and >0.55 rad off-axis (hysteresis exit <0.20 rad) brakes
+  translation to zero and yaw advances only through sequential paw
+  steps (Anim.stepTurn/turningStep, 6 steps/rev, stance paws pinned
+  by pawTurn counter-rotation, weight-shift sway/bob, yaw cap
+  2.6 rad/s). Small heading errors close in: body stays planted,
+  head/eyes track.
+- World-space stance-paw anchors while walking/running an arc:
+  stance paw fixed in world until lift-off, swing blends from the
+  world lift-off point to the authored placement, reach clamp
+  slides the anchor instead of teleporting. Click/drag paws never
+  touched.
+
+Measured after (`test_circle.js`, stance-phase + low-z paws):
+close fast circle r=1.5 w=2.5: lateral 0, slip mean 0.002 u/s,
+root path 0 over 10 s (planted), gaze error 6.1 deg; r=0.8 w=2.5
+and reverse direction same. Far arc r=6 w=0.5: lateral 0.053,
+slip 0, root path 27.1 u (travels the arc), gaze 0.2 deg.
+Mid r=3 w=1.2: lateral 0.129, slip 0, gaze 0.9 deg.
+Stationary/gaze/motion suites still all pass. Honest limit: this
+is world-anchor paw pinning in pose space, not full IK foot
+placement; Rig physique offsets and mode-blend transitions can
+still move paws slightly, and Mac feel is unverified (Linux).

@@ -90,6 +90,26 @@ final class Brain {
     private var anchorPointer: D2?
     private var anchorYaw: Float = 0
     private var settled = false
+    // Ground-contact turning (user 2026-12-31: circling the cursor
+    // felt like turning while being dragged, feet off the ground).
+    // Measured before: cursor circling at r=1.5 units gave mean
+    // lateral (sideways) velocity 0.52-0.83 u/s and stance-paw slip
+    // 0.65-0.94 u/s, because desired velocity pointed straight at
+    // the goal regardless of facing and yaw rotated the whole rig
+    // over procedural paws. Fixes: nonholonomic drive (accelerate
+    // only along facing, strong lateral friction), a planted
+    // stepping turn for close circling, body-yaw hold for small
+    // heading errors (head/eyes track instead), and world-space
+    // stance-paw anchors while walking/running an arc.
+    private var stepTurn = false
+    private var turnBlend: Float = 0, turnU: Float = 0, prevYaw: Float = -.pi / 4
+    private var goalBearing: Float = -.pi / 4, goalDist: Double = 0, headingErr: Float = 0
+    private var pointerBearing: Float = -.pi / 4, pointerErr: Float = 0
+    private var pawAnchor: [D2?] = [nil, nil, nil, nil]
+    private var pawWasStance = [false, false, false, false]
+    private var pawLiftLocal = [V3](repeating: .zero, count: 4)
+    private var pawLastLocal = [V3](repeating: .zero, count: 4)
+    private var pawLiftWorld = [D2](repeating: .zero, count: 4)
 
     // MARK: 步態
     private var gait: Float = 0, gaitSpeed: Float = 0, moving: Float = 0, run: Float = 0
@@ -175,6 +195,7 @@ final class Brain {
         c.time = Float(clock.truncatingRemainder(dividingBy: 200 * .pi)) // 動作頻率都是 0.01 的倍數，接得起來
         c.gait = gait; c.run = run; c.moving = moving; c.spin = spin; c.side = side; c.leg = physique.leg
         c.press = pressed; c.blink = bump(Float(blinkT) / 0.16)
+        c.turnU = turnU; c.turnBlend = turnBlend
         c.target = reach((pointer - root) / unit)
         var p = pose(c)
         applySecondary(&p)
@@ -183,6 +204,7 @@ final class Brain {
         let k = 1 - smooth(unrolling ? blendTime * 0.35 : 0, blendTime, blendAge)
         let turn = unrolling ? 1 - smooth(0, blendTime * 0.6, blendAge) : k
         let pitch = delta.pitch * turn; p = p + delta * k; p.pitch += pitch - delta.pitch * k
+        applyGroundPaws(&p, unit)
         last = p
 
         // ---- 輸出 ----
@@ -608,14 +630,24 @@ final class Brain {
             else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
             if sin(target) > 0.52 { target = (facingRight ? 30 : 150) * .pi / 180 }
         case .move, .pawL, .pawR, .meow:
-            // Cursor close and well off-axis (circling the cat): turn
-            // the body to face it instead of only following velocity,
-            // so the head is not left pinned at its over-shoulder
-            // limit while gaze falls behind.
-            if simd_length(goalDelta) < 1.0, abs(wrapPi(gazeBearing - yaw)) > 0.8 {
-                target = gazeBearing
+            if stepTurn {
+                // Planted stepping turn toward the pointer bearing
+                // (not the goal: its offset rotates with yaw and
+                // flipped the turn direction mid-circle, measured).
+                target = pointerBearing
+            } else if goalDist < 1.35, abs(pointerErr) <= 0.55, speed < 0.8,
+                      anchorPointer == nil {
+                // Small heading error close in: body stays planted,
+                // head/eyes do the tracking. Rotating the whole body
+                // for every small cursor move is what read as floating.
+                target = yaw
+            } else if goalDist > 0.35 {
+                // Pure-pursuit steering: with nonholonomic drive the
+                // facing must steer toward the goal, not follow the
+                // velocity (which is along facing by construction --
+                // that froze yaw and drove straight past the goal).
+                target = goalBearing
             } else if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
-            else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
             else if idle > Brain.lookAway { target = quarter * .pi / 180 }
         default:
             if idle > Brain.lookAway || [.sit, .groom, .lie, .sleep, .load].contains(mode) {
@@ -644,15 +676,24 @@ final class Brain {
             // yaw does not creep asymptotically forever.
             yaw = yawTarget; yawVel = 0
         }
-        let rateCap: Float = anchorPointer != nil ? 2.0
+        let rateCap: Float = stepTurn ? 2.6
+            : anchorPointer != nil ? 2.0
             : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
+            : speed < 0.8 ? 2.2
             : speed < 0.5 ? 3.6 : speed < Motion.maxWalk ? 3.4 : 3.2
         if !(settled && abs(diff) < 0.02) {
             let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
-            let dv = max(-Motion.yawAccel * dt, min(Motion.yawAccel * dt, desiredYawVel - yawVel))
+            let yawAccel: Float = stepTurn ? 10 : Motion.yawAccel
+            let dv = max(-yawAccel * dt, min(yawAccel * dt, desiredYawVel - yawVel))
             yawVel += dv
             yaw = wrapPi(yaw + yawVel * dt)
         }
+        // Stepping-turn phase advances exactly with body yaw, so
+        // stance paws (counter-rotated by pawTurn) stay planted.
+        turnBlend += ((stepTurn ? 1 : 0) - turnBlend) * ease(dt, 0.12)
+        if turnBlend < 0.001 { turnBlend = 0 }
+        if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 6 }
+        prevYaw = yaw
         if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yawVel = 0 }
         if settled, abs(diff) < 0.01 { yawVel = 0 }
         dragBlend += ((mode == .drag ? 1 : 0) - dragBlend) * ease(dt, 0.05)
@@ -721,6 +762,34 @@ final class Brain {
             }
         }
         let anchored = anchorPointer != nil
+        goalDist = dist
+        goalBearing = dist > 0.02 ? Float(atan2(goalDelta.y, goalDelta.x)) : yaw
+        headingErr = wrapPi(goalBearing - yaw)
+        // Planted stepping turn for close circling, with hysteresis:
+        // enter when the goal is close and well off-axis, leave once
+        // roughly facing it (then body holds, head tracks) or the
+        // goal moves away (then walk/run the arc).
+        let pointerDist = simd_length(pointerGround)
+        pointerBearing = pointerDist > 0.05
+            ? Float(atan2(pointerGround.y, pointerGround.x)) : yaw
+        pointerErr = wrapPi(pointerBearing - yaw)
+        if stepTurn {
+            // Exit on pointer distance, not goal distance: the goal
+            // offset rotates with yaw, so goalDist jumps past any
+            // threshold mid-turn and dumped the cat into a 3.6 rad/s
+            // spin-in-place (measured paw teleports on replant).
+            if press != nil || playing != nil || anchored || settled
+                || !(mode == .move || mode == .meow)
+                || (pointerDist > 2.7 && dist > 1.9) || abs(pointerErr) < 0.20 {
+                stepTurn = false
+            }
+        } else if press == nil, playing == nil, wakeT < 0, !anchored,
+                  mode == .move || mode == .meow,
+                  abs(pointerErr) > 0.55,
+                  (pointerDist < 2.1 && speed < (pointerDist < 1.6 ? 2.8 : 1.1))
+                      || (speed < 0.35 && dist > 0.8) {
+            stepTurn = true
+        }
 
         var cap: Double
         switch mode {
@@ -761,14 +830,43 @@ final class Brain {
         }
 
         var desired = D2(0, 0)
-        if cap > 0, dist > 0.02 {
+        if stepTurn, speed < 0.08 {
+            // Planted: root locked, only stepping yaw moves the cat.
+            vel = D2(0, 0); accel = D2(0, 0); desiredVel = D2(0, 0)
+            return
+        }
+        if cap > 0, dist > 0.02, !stepTurn {
             let arrive = min(cap, dist / Motion.arriveTau)
-            desired = goalDelta / dist * arrive
-            // Feedforward only while chasing a moving pointer; anchored
-            // arrival/retreat must not inherit pointer velocity noise.
-            if !anchored { desired += pointerVel * 0.45 }
-            let dsp = simd_length(desired)
-            if dsp > cap { desired *= cap / dsp }
+            if (mode == .move || mode == .meow) && !anchored {
+                // Nonholonomic drive (anchored arrival/retreat is a
+                // small sidestep/back-up adjustment with frozen
+                // facing, so it keeps direct desired velocity): a cat accelerates along its
+                // facing, never strafes sideways toward the goal.
+                // Goal off-axis => slower forward drive while the
+                // body turns; goal behind => brake and turn first
+                // (anchored retreat / tiny adjustments may back up).
+                let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
+                let align = simd_dot(goalDelta / dist, facing)
+                var forward: Double
+                if align > 0 {
+                    forward = arrive * pow(align, 0.65)
+                    if !anchored {
+                        forward += simd_dot(pointerVel, facing) * 0.45
+                    }
+                } else if anchored {
+                    forward = -min(arrive, Motion.maxWalk * 0.75)
+                } else if dist < 0.45 {
+                    forward = -min(arrive, 0.7)
+                } else {
+                    forward = 0
+                }
+                desired = facing * max(-0.9, min(cap, forward))
+            } else {
+                desired = goalDelta / dist * arrive
+                if !anchored { desired += pointerVel * 0.45 }
+                let dsp = simd_length(desired)
+                if dsp > cap { desired *= cap / dsp }
+            }
         }
         desiredVel = desired
         guard dt > 0 else { return }
@@ -786,12 +884,103 @@ final class Brain {
             if dl > maxDa { da *= maxDa / dl }
             accel += da
             vel += accel * h
+            if (mode == .move || mode == .meow) && !anchored {
+                // Ground friction kills sideways velocity fast: paws
+                // grip, the body cannot be dragged laterally.
+                let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
+                let left = D2(-facing.y, facing.x)
+                let along = simd_dot(vel, facing)
+                let lat = simd_dot(vel, left) * exp(-h / 0.04)
+                vel = facing * along + left * lat
+            }
             let sp = simd_length(vel), hard = max(cap, 0.0001)
             if sp > hard { vel *= hard / sp }
             if cap == 0, simd_length(vel) < 0.005 { vel = D2(0, 0); accel = D2(0, 0) }
             root += D2(vel.x * unit, vel.y * unit * Double(Rig.sinB)) * h
         }
         goalDelta = groundDelta(goal - root, unit)
+    }
+
+    /// World-space stance-paw anchors while walking/running an arc:
+    /// a paw in stance stays fixed in the world until lift-off, the
+    /// swing paw blends from its lift-off spot to the authored
+    /// placement. Without this, procedural paws rotate/translate
+    /// with the rig and skate (measured stance slip 0.65-1.16 u/s
+    /// circling close, vs 0.02 u/s straight). Stepping turns pin
+    /// paws via pawTurn instead, so weight fades out as turnBlend
+    /// rises. Click/drag paws are never touched (press/drag modes
+    /// excluded), preserving click accuracy.
+    private func applyGroundPaws(_ p: inout Pose, _ unit: Double) {
+        let active = (mode == .move || mode == .meow) && press == nil
+            && playing == nil && !settled && moving > 0.05
+        guard active else {
+            pawWasStance = [false, false, false, false]
+            pawAnchor = [nil, nil, nil, nil]
+            return
+        }
+        let weight = smooth(0.25, 0.85, moving) * (1 - clamp01(turnBlend))
+        guard weight > 0.001 else { return }
+        let rootG = D2(root.x / unit, root.y / (unit * Double(Rig.sinB)))
+        let cs = Double(cos(yaw)), sn = Double(sin(yaw))
+        let bases = [V3(0.18, 0.075, Anim.pawZ), V3(0.18, -0.075, Anim.pawZ),
+                     V3(-0.27, 0.085, Anim.pawZ), V3(-0.27, -0.085, Anim.pawZ)]
+        let walkOff: [Float] = [0.25, 0.75, 0, 0.5]
+        let runOff: [Float] = [0.52, 0.62, 0, 0.1]
+        let stanceFrac = lerp(0.6, 0.42, run)
+        var paws = [p.pawFL, p.pawFR, p.pawHL, p.pawHR]
+        for i in 0..<4 {
+            // Effective paw position includes pawTurn (Rig rotates
+            // the paw around the body centre by it); solve in that
+            // space so fading turnBlend cannot swing planted paws.
+            let turn = p.pawTurn[i], tc = Double(cos(turn)), ts = Double(sin(turn))
+            let raw = paws[i]
+            let authored = V3(Float(Double(raw.x) * tc - Double(raw.y) * ts),
+                              Float(Double(raw.x) * ts + Double(raw.y) * tc), raw.z)
+            let phase = gait + lerp(walkOff[i], runOff[i], run)
+            let f = phase - floor(phase)
+            let stance = f < stanceFrac
+            var out: V3
+            if stance {
+                if !pawWasStance[i] || pawAnchor[i] == nil {
+                    pawAnchor[i] = rootG + D2(cs * Double(authored.x) - sn * Double(authored.y),
+                                              sn * Double(authored.x) + cs * Double(authored.y))
+                }
+                let a = pawAnchor[i]! - rootG
+                var local = V3(Float(cs * a.x + sn * a.y), Float(-sn * a.x + cs * a.y), Anim.pawZ)
+                let reach = simd_length(local - bases[i])
+                if reach > 0.34 {
+                    local = bases[i] + (local - bases[i]) * (0.34 / reach)
+                    pawAnchor[i] = rootG + D2(cs * Double(local.x) - sn * Double(local.y),
+                                              sn * Double(local.x) + cs * Double(local.y))
+                }
+                out = simd_mix(authored, local, V3(repeating: weight))
+            } else {
+                // Swing starts at the world lift-off point (paw leaves
+                // the ground where it was planted) and blends to the
+                // authored placement in world space; holding the
+                // lift spot in body space dragged the paw with the
+                // root at full speed while z was still low.
+                if pawWasStance[i] {
+                    pawLiftLocal[i] = pawLastLocal[i]
+                    pawLiftWorld[i] = rootG + D2(cs * Double(pawLastLocal[i].x) - sn * Double(pawLastLocal[i].y),
+                                                 sn * Double(pawLastLocal[i].x) + cs * Double(pawLastLocal[i].y))
+                }
+                let k = clamp01((f - stanceFrac) / max(1 - stanceFrac, 0.01))
+                let kk = Double(k * k * (3 - 2 * k))
+                let targetW = rootG + D2(cs * Double(authored.x) - sn * Double(authored.y),
+                                         sn * Double(authored.x) + cs * Double(authored.y))
+                let swingW = pawLiftWorld[i] + (targetW - pawLiftWorld[i]) * kk
+                let rel = swingW - rootG
+                let swing = V3(Float(cs * rel.x + sn * rel.y), Float(-sn * rel.x + cs * rel.y),
+                               lerp(Anim.pawZ, authored.z, k))
+                out = simd_mix(authored, swing, V3(repeating: weight))
+            }
+            pawWasStance[i] = stance
+            pawLastLocal[i] = out
+            paws[i] = V3(Float(Double(out.x) * tc + Double(out.y) * ts),
+                         Float(-Double(out.x) * ts + Double(out.y) * tc), out.z)
+        }
+        p.pawFL = paws[0]; p.pawFR = paws[1]; p.pawHL = paws[2]; p.pawHR = paws[3]
     }
 
     private func updateGait(_ d: D2, _ unit: Double, _ dt: Float) {
@@ -804,12 +993,14 @@ final class Brain {
         gaitSpeed += (speed - gaitSpeed) * ease(dt, 0.07)
         if runLatch { if speed < 2.5 { runLatch = false } }
         else if speed > 3.3 { runLatch = true }
-        let runTarget: Float = runLatch ? max(0.65, smooth(2.6, 3.8, speed)) : smooth(2.6, 3.8, speed) * 0.5
+        let runTarget: Float = stepTurn ? 0
+            : runLatch ? max(0.65, smooth(2.6, 3.8, speed)) : smooth(2.6, 3.8, speed) * 0.5
         run += (runTarget - run) * ease(dt, 0.16)
         if settled { movingLatch = false }
+        else if stepTurn { movingLatch = true }
         else if movingLatch { if speed < 0.12, abs(yawVel) < 0.5 { movingLatch = false } }
         else if speed > 0.32 || abs(yawVel) > 0.9 { movingLatch = true }
-        let movingTarget: Float = movingLatch ? 1 : smooth(0.08, 0.4, speed)
+        let movingTarget: Float = stepTurn ? 1 : movingLatch ? 1 : smooth(0.08, 0.4, speed)
         moving += (movingTarget - moving) * ease(dt, settled ? 0.05 : 0.09)
         if settled, moving < 0.01 { moving = 0; gaitSpeed = 0 }
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
