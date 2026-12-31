@@ -1027,9 +1027,10 @@ final class Brain {
         guard active else { reseed(); return }
         let weight = smooth(0.25, 0.85, moving)
         guard weight > 0.001 else { reseed(); return }
-        let walkOff: [Float] = [0.25, 0.75, 0, 0.5]
-        let runOff: [Float] = [0.52, 0.62, 0, 0.1]
-        let stanceFrac = lerp(0.6, 0.42, run)
+        // Must match Anim.walk/run paw offsets + stance fractions.
+        let walkOff: [Float] = [0.27, 0.76, 0, 0.51]
+        let runOff: [Float] = [0.50, 0.57, 0, 0.07]
+        let stanceFrac = lerp(Anim.walkStance, Anim.runStance, run)
         var paws = [p.pawFL, p.pawFR, p.pawHL, p.pawHR]
         for i in 0..<4 {
             // Effective paw position includes pawTurn (Rig rotates
@@ -1123,10 +1124,17 @@ final class Brain {
         // 2027-01-01). Real cats gate stance->swing on unloading +
         // hip extension, so a turning cat steps sooner, not later.
         let leg = max(physique.leg, 0.25)
-        let cycle = lerp(0.18 / 0.6 * Anim.gaitScale(leg), 0.34 / 0.42 * leg, run), cap = lerp(9, 11, run) / sqrt(leg)
+        // Cycle ground distance = 2*stride/stance (Anim.walkStride/
+        // runStride): longer legs + suspension stance fraction give
+        // a longer bound cycle, so cadence falls at the same speed
+        // cap instead of legs blurring like a machine (2027-01-01).
+        let walkCycle: Float = 2 * Anim.walkStride(leg) / Anim.walkStance
+        let runCycle: Float = 2 * Anim.runStride(leg) / Anim.runStance
+        let cycle = lerp(walkCycle, runCycle, run)
+        let cap = lerp(7.5, 9, run) / sqrt(leg)
         let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
         let along = Float(simd_dot(vel, facing))
-        let turnStep = abs(yawVel) * 0.32
+        let turnStep = abs(yawVel) * 0.42 // longer legs, larger paw radius (2027-01-01)
         let groundRate = max(abs(along), turnStep)
         let r = groundRate / cycle, knee = cap * 0.8
         let rate = r < knee ? r : knee + cap * 0.2 * (1 - exp(-(r - knee) / (cap * 0.2)))
@@ -1136,7 +1144,9 @@ final class Brain {
         gait += rate * min(dt, 0.1)
         // Body bound/sway phase at believable frequency, decoupled
         // from leg cadence (see AnimContext.bodyPhase).
-        let walkFreq = min(2.4, speed / 1.05), runFreq = min(2.9, speed / 2.3)
+        // Bound arch locked to every second gait cycle (rate/2),
+        // capped so the spine never jolts; walk sway slower still.
+        let walkFreq = min(2.2, speed / 1.0), runFreq = min(3.4, rate * 0.5)
         let bodyFreq = stepTurn ? 0 : lerp(walkFreq, runFreq, run)
         bodyPhase += bodyFreq * min(dt, 0.1)
         if playing == .move || playing == .drag {

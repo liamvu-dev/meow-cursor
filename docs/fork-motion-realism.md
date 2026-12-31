@@ -118,7 +118,7 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Wake (lie) | 0.25 + 0.60 + 0.22 + ramp 0.9 s | Shorter nap, shorter sequence |
 | Wake (sit/groom) | lift 0.18 + stand 0.22 + ramp 0.7 s | Already upright |
 | Gait hysteresis | run enter > 3.3, exit < 2.5 u/s; moving enter > 0.32, exit < 0.12 | No gait flicker at thresholds |
-| Gait cadence | walk stride 0.09·gaitScale, cycle 0.18/0.6·gaitScale; run stride 0.17·leg, cycle 0.34/0.42·leg; frequency caps 9/11 ÷√leg | Shortened stride ~28% with cycle shortened in proportion 2026-12-31 (user: leg rhythm slow): cadence +35–39% at same ground speed, stance travel per cycle unchanged so no skating |
+| Gait cadence | walk stride 0.145·gaitScale stance 0.62; run stride 0.185·gaitScale stance 0.30 (suspension); cycle = 2·stride/stance; caps 7.5/9 ÷√leg | Organic gait 2027-01-01 (user: legs longer, running legs like a machine): home leg 0.50→0.62, longer stride + bound suspension, cadence walk 7.54→4.34 Hz @1.6 u/s, run 12.35→5.15 Hz @5 u/s, same speed caps, stance anchored so no skating |
 | Paw strike | wind-up 0–0.11 s, lands ~0.14 s | Quick but not instant; marker stays exact |
 | Secondary springs | lean k55/d9, turn bank k48/d8.5, tail lag k28/d6, crouch k70/d10 | Follow-through with overshoot settle |
 
@@ -425,3 +425,32 @@ unchanged 0.001; root paths identical at every radius. Suites:
 motion 9, stationary 24, gaze 15, circle 9, click-drag 18 PASS,
 0 FAIL. Remaining r=0.8 w=1 slip 0.069 is mostly blend-low /
 post-toggle samples; next lever would be dwell, not tau.
+
+## Organic gait + longer legs (2027-01-01, user report)
+
+User: legs a bit longer; running legs now look like a machine.
+Cause: the 2026-12-31 cadence tune shortened stride ~28%, so at
+5 u/s legs cycled 12.35 Hz with identical amplitude/lift every
+cycle, symmetric swing easing, and spine bound decoupled at
+2.9 Hz -- two unrelated rhythms, metronome legs.
+
+Fix (Swift + web mirror): home leg 0.50 -> 0.62 (templates and
+tail preset follow; saved/imported cats keep their physique).
+Walk stride 0.09 -> 0.145 gaitScale, stance 0.62, diagonal pairs
+at uneven offsets 0/0.27/0.51/0.76. Run is a bound: stride
+0.17*leg -> 0.185 gaitScale, stance 0.42 -> 0.30 (suspension
+phase), hind pair 0/0.07 pushes, front pair 0.50/0.57 lands.
+Cycle ground distance 2*stride/stance in Brain, so cadence falls
+at unchanged speed caps: walk 7.54 -> 4.34 Hz at 1.6 u/s, run
+12.35 -> 5.15 Hz at 5 u/s (measure_tune.js). Anti-machine
+variation in Anim.foot: slow deterministic per-leg/per-cycle
+stride (+-9.5%) and lift (+-16%) variation continuous in phase,
+asymmetric swing easing (slow lift-off, quicker reach), lift
+peaks late, paws swing slightly outward; stance stays linear and
+Brain world-anchors planted paws, so variation cannot skate.
+Spine bound locks to every second gait cycle (rate/2, cap
+3.4 Hz); ears/tail follow through with the bound. Turn speed,
+stationary lock, gaze, click/drag reach, max speed/delay/wake
+unchanged; click/drag reach ratios improved with longer legs
+(<=1.23x vs <=1.26x). Suites: motion/stationary/gaze/circle/
+click-drag all pass. Mac feel unverified (Linux); user tests web.

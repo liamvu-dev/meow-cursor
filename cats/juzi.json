@@ -2,7 +2,7 @@
   "id": "juzi", "name": "橘子", "order": 2,
   "colors": {"base": "#FBF8F4", "dark": "#B4682B", "main": "#DE9A56", "light": "#F6CFA0", "smudge": "#D9A066"},
   "eye": "#C48E3E", "nose": "#E58C88", "earInner": "#EBB1A8", "yarn": "#8CC8EE",
-  "physique": {"head": 1.38, "eye": 1.5, "ear": 1.0, "earSpread": 1.18, "neck": 0.78, "length": 0.64, "girth": 1.86, "leg": 0.5, "legThick": 2.0, "tail": 1.05, "tailThick": 1.75},
+  "physique": {"head": 1.38, "eye": 1.5, "ear": 1.0, "earSpread": 1.18, "neck": 0.78, "length": 0.64, "girth": 1.86, "leg": 0.62, "legThick": 2.0, "tail": 1.05, "tailThick": 1.75},
   "shapes": [
     {"part": "head", "color": "main", "pts": [[-400, -200], [400, -200], [400, 200], [-400, 200]]},
     {"part": "torso", "color": "main", "pts": [[-1, -400], [2, -400], [2, 400], [-1, 400]]},

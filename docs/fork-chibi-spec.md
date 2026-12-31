@@ -128,7 +128,9 @@ curved tail), the fork form is:
 
 - Physique (`Physique.chibi`, slider ranges widened, format unchanged):
   head 1.38, eye 1.50, ear 1.0, earSpread 1.18, neck 0.78, length 0.64,
-  girth 1.86, leg 0.50, legThick 2.0, tail 1.05, tailThick 1.75.
+  girth 1.86, leg 0.62, legThick 2.0, tail 1.05, tailThick 1.75
+  (leg 0.50 -> 0.62 on 2027-01-01, user asked legs a bit longer;
+  still stubby chibi, saved cats keep their own physique).
 - Skull: ellipsoid r 0.198 scale (0.98, 0.86, 1.02), cheeks r 0.112 at
   (0.048, ±0.090, -0.062), muzzle r 0.040 at (0.130, ±0.018, -0.062);
   tile skull radius 0.31H.
@@ -222,7 +224,8 @@ The ground shadow (`Shader.swift` fmain: strength 0.26 from
 `Rig` u[4].w, `1 - smoothstep(-0.03, 0.17, mapD(g))` on the z=0.07
 plane) and the belly clearance were authored for the original cat,
 whose torso bottom stands 0.253 above ground. At the fork default
-(girth 1.86, leg 0.50) the spine drops while the torso radius grows
+(girth 1.86, leg 0.50 at audit time; home leg is 0.62 since
+2027-01-01, belly sits ~0.04 higher) the spine drops while the torso radius grows
 to 0.223, so the belly bottom sits at z = -0.008 standing, -0.002
 sitting, -0.021 lie / -0.030 sleep, 0.000 stretch
 (sim_ground_shadow.py). That is the approved mochi form, not a
@@ -279,7 +282,7 @@ at S=58 still leaves margin). Not yet verified on a real Mac.
 The four one-tap shape presets (kitten/chubby/legs/tail in
 PanelShape.swift) were absolute values tuned around a home physique of
 1, overriding only some fields. On the fork's chibi home (girth 1.86,
-leg 0.50, legThick 2.0, head 1.38, eye 1.50, tailThick 1.75) they
+leg 0.50 at audit time (0.62 since 2027-01-01), legThick 2.0, head 1.38, eye 1.50, tailThick 1.75) they
 inverted: "chubby" set girth 1.5 / legThick 1.25, slimmer than the
 default cat; "kitten" shrank head to 1.2 and eyes to 1.1; "tail" made
 the tail thinner (1.35 < 1.75); only "legs" still read as named

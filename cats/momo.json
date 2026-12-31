@@ -2,7 +2,7 @@
   "id": "momo", "name": "墨墨", "order": 1,
   "colors": {"base": "#FBF8F4", "main": "#29262B"},
   "eye": "#B9B04A", "nose": "#E58E92", "earInner": "#E3A9A6", "yarn": "#F08DB3",
-  "physique": {"head": 1.38, "eye": 1.5, "ear": 1.0, "earSpread": 1.18, "neck": 0.78, "length": 0.64, "girth": 1.86, "leg": 0.5, "legThick": 2.0, "tail": 1.05, "tailThick": 1.75},
+  "physique": {"head": 1.38, "eye": 1.5, "ear": 1.0, "earSpread": 1.18, "neck": 0.78, "length": 0.64, "girth": 1.86, "leg": 0.62, "legThick": 2.0, "tail": 1.05, "tailThick": 1.75},
   "shapes": [
     {"part": "head", "color": "main", "pts": [[-400, -200], [400, -200], [400, 200], [-400, 200]]},
     {"part": "torso", "color": "main", "pts": [[-1, -400], [2, -400], [2, 400], [-1, 400]]},

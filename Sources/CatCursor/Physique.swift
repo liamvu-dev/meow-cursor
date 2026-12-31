@@ -42,7 +42,7 @@ struct Physique: Codable, Equatable {
         var p = Physique()
         p.head = 1.38; p.eye = 1.50; p.ear = 1.0; p.earSpread = 1.18
         p.neck = 0.78; p.length = 0.64; p.girth = 1.86
-        p.leg = 0.50; p.legThick = 2.0; p.tail = 1.05; p.tailThick = 1.75
+        p.leg = 0.62; p.legThick = 2.0; p.tail = 1.05; p.tailThick = 1.75
         return p
     }()
 

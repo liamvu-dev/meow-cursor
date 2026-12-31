@@ -82,6 +82,20 @@ enum Anim {
         max(leg, min(1, sqrt(max(leg, 0.01))))
     }
 
+    /// Fork organic gait (2027-01-01, user: legs a bit longer, running
+    /// legs looked like a machine). Longer home legs (0.50 -> 0.62)
+    /// carry a longer stride and the run gets a real suspension
+    /// phase: stance fraction 0.42 -> 0.30, so one bound cycle covers
+    /// 2*stride/stance of ground and cadence at 5 u/s drops from
+    /// ~12.4 to ~5.1 Hz at the same speed cap. Brain's gait cycle and
+    /// ground-paw stance detection must use these same numbers or
+    /// the feet skate. Walk stride grows likewise (cadence at
+    /// 1.6 u/s ~7.5 -> ~4.3 Hz); diagonal pairs, slight offsets.
+    static let walkStance: Float = 0.62
+    static let runStance: Float = 0.30
+    static func walkStride(_ leg: Float) -> Float { 0.145 * gaitScale(leg) }
+    static func runStride(_ leg: Float) -> Float { 0.185 * gaitScale(leg) }
+
     /// Fork: paw pull-in for the two rest poses whose targets visibly
     /// outrun stub legs. A rendered sheet of sit/lie/sleep/stretch/dizzy
     /// at leg 0.50 (render_rest_poses.py) showed the thick leg capsules
@@ -157,22 +171,38 @@ enum Anim {
                 (lerp(planted(i), planted(i + 1), k) - u) / n * tau)
     }
 
-    private static func foot(_ phase: Float, stride: Float, lift: Float, stance: Float) -> (Float, Float) {
+    /// One paw's cycle. Anti-machine (2027-01-01): stride/lift carry
+    /// a slow deterministic variation per leg (seed) and per cycle --
+    /// continuous in phase, no random jitter -- swing easing is
+    /// asymmetric (slow lift-off, quicker reach), lift peaks late,
+    /// and the paw swings slightly outward. Stance stays linear and
+    /// Brain anchors planted paws in world space, so variation in
+    /// the authored plant point cannot skate the foot.
+    private static func foot(_ phase: Float, stride: Float, lift: Float, stance: Float, seed: Float) -> (Float, Float, Float) {
+        let ampVar: Float = 1 + 0.06 * sin(phase * tau * 0.31 + seed)
+            + 0.035 * sin(phase * tau * 0.83 + seed * 1.7)
+        let liftVar: Float = 1 + 0.16 * sin(phase * tau * 0.47 + seed * 2.3)
+        let amp = stride * ampVar
         let f = phase - floor(phase)
-        if f < stance { return (lerp(stride, -stride, f / stance), 0) }
+        if f < stance { return (lerp(amp, -amp, f / stance), 0, 0) }
         let k = (f - stance) / (1 - stance)
-        return (lerp(-stride, stride, k * k * (3 - 2 * k)), sin(k * .pi) * lift)
+        var e = k * k * (3 - 2 * k)
+        e += 0.10 * sin(k * .pi) * (k - 0.5)
+        let z = sin(k * .pi) * (0.82 + 0.36 * k) * lift * liftVar
+        return (lerp(-amp, amp, e), z, sin(k * .pi) * 0.012)
     }
 
     private static func walk(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
         let gs = gaitScale(c.leg)
-        func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.09 * gs, lift: 0.075 * gs, stance: 0.6)
-            return base + V3(x * c.gaitDir, 0, z)
+        func step(_ base: V3, _ off: Float, _ seed: Float, _ side: Float) -> V3 {
+            let (x, z, sway) = foot(c.gait + off, stride: walkStride(c.leg),
+                                    lift: 0.085 * gs, stance: walkStance, seed: seed)
+            return base + V3(x * c.gaitDir, side * sway, z)
         }
-        p.pawHL = step(s.pawHL, 0); p.pawFL = step(s.pawFL, 0.25)
-        p.pawHR = step(s.pawHR, 0.5); p.pawFR = step(s.pawFR, 0.75)
+        // Diagonal pairs with slightly uneven offsets (not metronome).
+        p.pawHL = step(s.pawHL, 0, 0.0, 1); p.pawFL = step(s.pawFL, 0.27, 1.9, 1)
+        p.pawHR = step(s.pawHR, 0.51, 3.7, -1); p.pawFR = step(s.pawFR, 0.76, 5.4, -1)
         // Body sway runs on bodyPhase (<= ~2.4 Hz), not leg gait
         // (~10 Hz at walk speed): sway locked to gait read as body
         // vibration, not waddle (user 2026-12-31).
@@ -194,12 +224,17 @@ enum Anim {
 
     private static func run(_ c: AnimContext, _ s: Pose) -> Pose {
         var p = s
-        func step(_ base: V3, _ off: Float) -> V3 {
-            let (x, z) = foot(c.gait + off, stride: 0.17 * c.leg, lift: 0.12 * c.leg, stance: 0.42)
-            return base + V3(x * c.gaitDir, 0, z)
+        let gs = gaitScale(c.leg)
+        func step(_ base: V3, _ off: Float, _ seed: Float, _ side: Float, _ lift: Float) -> V3 {
+            let (x, z, sway) = foot(c.gait + off, stride: runStride(c.leg),
+                                    lift: lift * gs, stance: runStance, seed: seed)
+            return base + V3(x * c.gaitDir, side * sway, z)
         }
-        p.pawHL = step(s.pawHL, 0); p.pawHR = step(s.pawHR, 0.1)
-        p.pawFL = step(s.pawFL, 0.52); p.pawFR = step(s.pawFR, 0.62)
+        // Bound: hind pair pushes together, front pair lands half a
+        // cycle later, each pair slightly split; long swing/air time
+        // between contacts is the suspension phase.
+        p.pawHL = step(s.pawHL, 0, 0.4, 1, 0.11); p.pawHR = step(s.pawHR, 0.07, 2.6, -1, 0.11)
+        p.pawFL = step(s.pawFL, 0.50, 4.1, 1, 0.13); p.pawFR = step(s.pawFR, 0.57, 5.9, -1, 0.13)
         // Bound cycle on bodyPhase (<= ~2.9 Hz, one arch per bound),
         // not leg gait (~14 Hz): arch/lift/bob at gait frequency was
         // the fast-run body jolt (chest z amplitude 0.076 at 14 Hz,
@@ -225,9 +260,9 @@ enum Anim {
         // kink where max(0,sin) used to slam lift acceleration.
         let air = 0.5 + 0.5 * sin(a + 1.2)
         p.lift = air * sqrt(air) * 0.032 * (1 + 0.5 * stub)
-        p.earBack = 0.55
+        p.earBack = 0.50 + 0.10 * sin(a + 0.9)
         p.tailPitch = 0.25 + sin(a) * 0.12; p.tailCurl = 0.03 - sin(a + 0.6) * 0.05
-        p.tailYaw = 0; p.tailYawCurl = 0
+        p.tailYaw = sin(a - 1.1) * 0.07; p.tailYawCurl = sin(a - 1.9) * 0.04
         return p
     }
 
