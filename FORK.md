@@ -52,7 +52,12 @@ Upstream: https://github.com/ang09356684/meow-cursor (MIT)
   `MEOW_NATIVE=1` restores the native-only build.
   `scripts/icon.sh` regenerates the app icon deterministically from
   the black + calico templates. `scripts/check.sh` tests the chibi
-  physique by default alongside std/max/min.
+  physique by default alongside std/max/min, and exits nonzero on
+  unknown failures. A macOS GitHub Actions workflow
+  (`.github/workflows/macos.yml`) builds the universal release binary
+  and runs `scripts/check.sh chibi` on every push to `main` /
+  `chibi-rig` (the harness step is non-gating until its first green
+  run proves headless Metal works on the runner).
 
 ## Compatibility
 
@@ -68,8 +73,8 @@ Upstream: https://github.com/ang09356684/meow-cursor (MIT)
 - The Windows version in `windows/` is unchanged upstream form.
 - README pictures and the app icon still show the upstream form
   until `scripts/readme.sh` / `scripts/icon.sh` are run on a Mac.
-  Only the English README describes the fork so far; the translated
-  READMEs still describe upstream.
+  All seven READMEs describe the fork; the translations have not had
+  a native-speaker review.
 
 ## Status
 

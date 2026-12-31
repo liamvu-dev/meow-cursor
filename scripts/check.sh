@@ -46,3 +46,5 @@ wait $guard
 echo "[卡死保護] $(grep -c '^OK' "$out/guard.txt") 項通過"; ng "$out/guard.txt" guard
 echo "[影片與遠端判斷] $(grep -c '^OK' "$out/signals.txt") 項通過"; ng "$out/signals.txt" signals
 echo "沒過 ${bad} 項，其中已知 ${old} 項"
+# fork: 有未知的 NG 就失敗，CI 才擋得住（已知的 NG 不算失敗）
+[ "$bad" -eq "$old" ]
