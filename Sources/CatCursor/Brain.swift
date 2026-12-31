@@ -126,6 +126,8 @@ final class Brain {
     private var pawLiftLocal = [V3](repeating: .zero, count: 4)
     private var pawLastLocal = [V3](repeating: .zero, count: 4)
     private var pawLiftWorld = [D2](repeating: .zero, count: 4)
+    private var pawReplant = [Float](repeating: 0, count: 4)
+    private var pawReplantFrom = [D2](repeating: .zero, count: 4)
 
     // MARK: 步態
     private var gait: Float = 0, gaitSpeed: Float = 0, moving: Float = 0, run: Float = 0
@@ -221,7 +223,7 @@ final class Brain {
         let k = 1 - smooth(unrolling ? blendTime * 0.35 : 0, blendTime, blendAge)
         let turn = unrolling ? 1 - smooth(0, blendTime * 0.6, blendAge) : k
         let pitch = delta.pitch * turn; p = p + delta * k; p.pitch += pitch - delta.pitch * k
-        applyGroundPaws(&p, unit)
+        applyGroundPaws(&p, unit, dt)
         clampPawsAnatomical(&p)
         last = p
 
@@ -287,8 +289,24 @@ final class Brain {
             let scrollRate: Float = abs(scroll) / max(raw, Float(1) / 120)
             let v: Float = min(max(scrollRate / (0.3 * max(scale, 1)), 6), 15)
             if mode != .roll { spin = 0; spinVel = 0 }
-            spinVel += ((scroll > 0 ? v : -v) - spinVel) * max(ease(dt, 0.05), 0.2)
-            rollLeft = 0.25; playing = nil; meowT = nil; shakeMode = nil; stretching = false; wake()
+            // Always roll FORWARD over the head (user 2027-01-01:
+            // scroll used to roll backward). Scroll direction no
+            // longer flips the tumble; rate only sets intensity.
+            // Positive pitch is forward (top of body moves toward
+            // facing). Spin also matches ground travel (ball radius
+            // ~0.27u) so a travelling tumble does not slide.
+            let groundSpin = min(15, Float(simd_length(vel)) / 0.27)
+            spinVel += (max(v, groundSpin) - spinVel) * max(ease(dt, 0.05), 0.2)
+            // Far from cursor: keep tumbling toward it instead of
+            // one in-place roll; near: short roll and recover.
+            rollLeft = goalDist > 1.8
+                ? max(rollLeft, min(1.8, Float(goalDist / 3.0)))
+                : 0.35
+            playing = nil; meowT = nil; shakeMode = nil; stretching = false; wake()
+            anchorPointer = nil; settled = false // roll travels, even near
+        } else if mode == .roll, rollLeft > 0 {
+            let groundSpin = min(15, Float(simd_length(vel)) / 0.27)
+            spinVel += (max(6, groundSpin) - spinVel) * ease(dt, 0.10)
         } else if rollLeft < 0.18, playing != .roll { spinVel *= 1 - ease(dt, 0.12) }
         spin = wrapPi(spin + spinVel * dt)
     }
@@ -650,7 +668,8 @@ final class Brain {
         case .both:
             target = (facingRight ? -72 : -108) * .pi / 180
         case .roll:
-            target = (facingRight ? -40 : -140) * .pi / 180
+            // Tumble toward the cursor, steering with yaw caps.
+            target = goalDist > 0.35 ? goalBearing : pointerBearing
         case .drag:
             // Steer toward the goal like .move: velocity runs along
             // facing (nonholonomic drive), so yaw following velocity
@@ -865,6 +884,7 @@ final class Brain {
         case .move, .meow: cap = Motion.maxRun
         case .pawL, .pawR, .both: cap = Motion.maxPress
         case .drag: cap = lerpD(Motion.maxRun, Motion.maxDrag, Double(gripBlend))
+        case .roll: cap = 3.8 // tumble toward cursor, below run cap
         default: cap = 0
         }
         if playing != nil { cap = 0 }
@@ -913,7 +933,7 @@ final class Brain {
         }
         if cap > 0, dist > 0.02, !stepTurn {
             let arrive = min(cap, dist / Motion.arriveTau)
-            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
                 // Nonholonomic drive (anchored arrival/retreat is a
                 // small sidestep/back-up adjustment with frozen
                 // facing, so it keeps direct desired velocity): a cat accelerates along its
@@ -960,7 +980,7 @@ final class Brain {
             if dl > maxDa { da *= maxDa / dl }
             accel += da
             vel += accel * h
-            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
                 // Ground friction kills sideways velocity fast: paws
                 // grip, the body cannot be dragged laterally.
                 let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
@@ -1019,7 +1039,7 @@ final class Brain {
         p.pawFL = paws[0]; p.pawFR = paws[1]; p.pawHL = paws[2]; p.pawHR = paws[3]
     }
 
-    private func applyGroundPaws(_ p: inout Pose, _ unit: Double) {
+    private func applyGroundPaws(_ p: inout Pose, _ unit: Double, _ dt: Float) {
         let active = (mode == .move || mode == .meow) && press == nil
             && playing == nil && !settled && moving > 0.05
         let rootG = D2(root.x / unit, root.y / (unit * Double(Rig.sinB)))
@@ -1031,6 +1051,7 @@ final class Brain {
         func reseed() {
             pawWasStance = [false, false, false, false]
             pawAnchor = [nil, nil, nil, nil]
+            pawReplant = [0, 0, 0, 0]
             let authored = [p.pawFL, p.pawFR, p.pawHL, p.pawHR]
             for i in 0..<4 {
                 let turn = p.pawTurn[i], tc = Double(cos(turn)), ts = Double(sin(turn))
@@ -1060,8 +1081,40 @@ final class Brain {
                               Float(Double(raw.x) * ts + Double(raw.y) * tc), raw.z)
             let phase = gait + lerp(walkOff[i], runOff[i], run)
             let f = phase - floor(phase)
-            let stance = f < stanceFrac
+            // During a stepping turn the anchor phase must follow
+            // the turn-step sequence (Anim.stepTurn late offsets,
+            // swing 0.4), not the walk gait: gait-phase anchors held
+            // hind paws planted through their authored swing,
+            // dragging them across the body midline until both hind
+            // paws coincided (measured min gap 0.001, cross-midline
+            // up to 0.086, user 2027-01-01).
+            let turnLate: Float = [0, 0.2, 0.6, 0.4][i]
+            let tfRaw = turnU - turnLate
+            let tf = tfRaw - floor(tfRaw)
+            let turning = turnBlend > 0.5
+            let stance = turning ? tf >= 0.4 : f < stanceFrac
             var out: V3
+            if pawReplant[i] > 0 {
+                // Early replant swing: paw lifts and re-places under
+                // the hip instead of staying anchored across the body.
+                pawReplant[i] = max(0, pawReplant[i] - dt)
+                let k = clamp01(1 - pawReplant[i] / 0.15)
+                let kk = Double(k * k * (3 - 2 * k))
+                let targetW = rootG + D2(cs * Double(authored.x) - sn * Double(authored.y),
+                                         sn * Double(authored.x) + cs * Double(authored.y))
+                let swingW = pawReplantFrom[i] + (targetW - pawReplantFrom[i]) * kk
+                let rel = swingW - rootG
+                let swing = V3(Float(cs * rel.x + sn * rel.y),
+                               Float(-sn * rel.x + cs * rel.y),
+                               Anim.pawZ + sin(k * .pi) * 0.07)
+                out = simd_mix(authored, swing, V3(repeating: weight))
+                if pawReplant[i] <= 0 { pawAnchor[i] = targetW }
+                pawWasStance[i] = false // replant is a swing, not stance
+                pawLastLocal[i] = out
+                paws[i] = V3(Float(Double(out.x) * tc + Double(out.y) * ts),
+                             Float(-Double(out.x) * ts + Double(out.y) * tc), out.z)
+                continue
+            }
             if stance {
                 if !pawWasStance[i] || pawAnchor[i] == nil {
                     pawAnchor[i] = rootG + D2(cs * Double(authored.x) - sn * Double(authored.y),
@@ -1082,6 +1135,21 @@ final class Brain {
                     pawAnchor[i] = rootG + D2(cs * Double(local.x) - sn * Double(local.y),
                                               sn * Double(local.x) + cs * Double(local.y))
                 }
+                // Bound misalignment while turning: a planted paw
+                // the body has rotated away from (hind paw crossing
+                // the midline, or offset far from its base) steps
+                // early and replants under the hip, like a real cat
+                // pivoting (user 2027-01-01).
+                let bases = [V3(0.18, 0.075, Anim.pawZ), V3(0.18, -0.075, Anim.pawZ),
+                             V3(-0.27, 0.085, Anim.pawZ), V3(-0.27, -0.085, Anim.pawZ)]
+                let baseY = bases[i].y * (1 + 0.3 * turnBlend)
+                let dev = hypot(local.x - bases[i].x, local.y - baseY)
+                let side: Float = i % 2 == 0 ? 1 : -1
+                if (turnBlend > 0.25 || abs(yawVel) > 0.45),
+                   dev > (i >= 2 ? 0.145 : 0.17) || (i >= 2 && side * local.y < 0.01) {
+                    pawReplant[i] = 0.15
+                    pawReplantFrom[i] = pawAnchor[i]!
+                }
                 out = simd_mix(authored, local, V3(repeating: weight))
             } else {
                 // Swing starts at the world lift-off point (paw leaves
@@ -1094,7 +1162,27 @@ final class Brain {
                     pawLiftWorld[i] = rootG + D2(cs * Double(pawLastLocal[i].x) - sn * Double(pawLastLocal[i].y),
                                                  sn * Double(pawLastLocal[i].x) + cs * Double(pawLastLocal[i].y))
                 }
-                let k = clamp01((f - stanceFrac) / max(1 - stanceFrac, 0.01))
+                // Swing progress must run in the direction turnU
+                // actually travels: turning the other way, tf
+                // decreases through the swing window, and k = tf/0.4
+                // ran the swing backwards then snapped ~0.2u at
+                // stance seeding (measured).
+                let k = turning
+                    ? clamp01(yawVel < -0.05 ? 1 - tf / 0.4 : tf / 0.4)
+                    : clamp01((f - stanceFrac) / max(1 - stanceFrac, 0.01))
+                // Stale lift guard: switching stance source (gait
+                // <-> turn phase at turnBlend 0.5) can enter swing
+                // without a stance transition, leaving pawLiftWorld
+                // from an old cycle; the paw then teleports to that
+                // stale spot (measured 0.26u/frame).
+                if k < 0.25 {
+                    let l = pawLastLocal[i]
+                    let lastW = rootG + D2(cs * Double(l.x) - sn * Double(l.y),
+                                           sn * Double(l.x) + cs * Double(l.y))
+                    if simd_length(pawLiftWorld[i] - lastW) > 0.10 {
+                        pawLiftWorld[i] = lastW
+                    }
+                }
                 let kk = Double(k * k * (3 - 2 * k))
                 let targetW = rootG + D2(cs * Double(authored.x) - sn * Double(authored.y),
                                          sn * Double(authored.x) + cs * Double(authored.y))
@@ -1276,6 +1364,7 @@ final class Brain {
         case .dizzy:
             let s = playing != nil ? playT : shakeT
             return s < 0.6 ? [Effect(kind: .shakeLines, t: t)] : s < 2.4 ? [Effect(kind: .stars, t: s - 0.6)] : []
+        case .roll: return [Effect(kind: .rollArcs, t: t)]
         case .move where busyT > 0.15: return [Effect(kind: .loadDots, t: Float(busyT))] // 邊走也看得出系統在忙
         default: return []
         }

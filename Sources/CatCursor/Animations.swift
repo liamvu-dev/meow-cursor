@@ -438,14 +438,32 @@ enum Anim {
 
     /// 滾輪：縮成一顆球滾。球心就是 Rig 的旋轉中心 (0, 0, 0.27)，尾巴貼著肚子繞、耳朵往後收。
     static func roll(_ c: AnimContext) -> Pose {
+        // Detailed forward tumble (user 2027-01-01): anticipation
+        // tuck, push-off extension, airborne curl, landing squash,
+        // tail wrap. Phase from spin: push at spin~0, tuck tightest
+        // upside-down, squash as the back meets the ground.
         var p = Pose()
-        p.hip = V3(-0.05, 0, 0.25); p.chest = V3(0.05, 0, 0.29); p.girth = 0.13; p.arch = 0.02
-        p.head = V3(0.10, 0, 0.19); p.headPitch = 0.25
-        p.pawFL = V3(0.15, 0.10, 0.085); p.pawFR = V3(0.15, -0.10, 0.085)
-        p.pawHL = V3(0.00, 0.11, 0.045); p.pawHR = V3(0.00, -0.11, 0.045)
-        p.kneeUp = 1; p.earBack = 0.65; p.eyeOpen = 1
-        p.tailPitch = -1.32; p.tailCurl = -0.46
-        p.lift = 0.03; p.pitch = c.spin
+        let ph = c.spin
+        let push = max(0, cos(ph))
+        let tuck = 0.5 + 0.5 * sin(ph)
+        let squash = pow(max(0, -sin(ph)), 2)
+        p.hip = V3(-0.05 - 0.02 * push, 0, 0.25 - 0.02 * squash)
+        p.chest = V3(0.05 + 0.02 * push, 0, 0.29 - 0.03 * squash)
+        p.girth = 0.13 + 0.03 * squash; p.arch = 0.02 + 0.05 * tuck
+        p.head = V3(0.10 - 0.03 * tuck, 0, 0.19 - 0.02 * tuck)
+        p.headPitch = 0.25 + 0.35 * tuck // chin tucked to chest
+        let ext = 0.05 * push
+        p.pawFL = V3(0.15 + ext, 0.10, 0.085 - 0.05 * push)
+        p.pawFR = V3(0.15 + ext, -0.10, 0.085 - 0.05 * push)
+        p.pawHL = V3(0.00 - ext, 0.11, 0.045 - 0.02 * push)
+        p.pawHR = V3(0.00 - ext, -0.11, 0.045 - 0.02 * push)
+        p.kneeUp = 1; p.earBack = 0.65 + 0.25 * tuck
+        p.eyeOpen = 1 - 0.7 * squash // blink on ground contact
+        p.tailPitch = -1.32 - 0.25 * tuck // tail wraps the ball
+        p.tailCurl = -0.46 - 0.30 * tuck
+        p.tailYaw = 0.15 * sin(ph * 2)
+        p.lift = 0.03 + 0.035 * abs(sin(ph)) - 0.02 * squash
+        p.pitch = c.spin // positive pitch = forward over the head
         return p
     }
 

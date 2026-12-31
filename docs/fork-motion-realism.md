@@ -454,3 +454,35 @@ stationary lock, gaze, click/drag reach, max speed/delay/wake
 unchanged; click/drag reach ratios improved with longer legs
 (<=1.23x vs <=1.26x). Suites: motion/stationary/gaze/circle/
 click-drag all pass. Mac feel unverified (Linux); user tests web.
+
+## Hind-leg misalignment in step turn + forward scroll roll (2027-01-01, user reports)
+
+Hind legs occasionally misaligned turning in place / small radius.
+Long circle simulations (r=0.8-2, w=+-0.6..2.5, reversals, bursts,
+45-60 s each) found three mechanisms: (1) ground-anchor stance used
+walk-gait phase during stepTurn, holding hind paws planted through
+their authored swing -- hind paws crossed the body midline up to
+0.086u, min hind gap 0.001u (paws coincident) at steady step turn;
+(2) swing progress k=tf/0.4 ran backwards when turning the other
+way (tf decreases), snapping ~0.2u/frame at stance seeding;
+(3) switching stance source at turnBlend 0.5 could enter swing with
+a stale liftWorld, teleporting a paw 0.26u/frame. Fix (Swift + web):
+anchor phase follows turn-step sequence when turnBlend>0.5, swing
+progress runs in turnU travel direction, stale-lift guard recaptures
+lift from current paw, and a planted paw rotated far from its base
+(hind crossing midline / dev>0.145) steps early and replants under
+the hip over 0.15 s. After: steady step turn both directions
+cross-midline 0, min hind gap 0.178u, stance jump 0; slip improved
+r=0.8 w=1 0.069->0.048, r=1.5 w=1.2 0.016->0.008. Residual cross at
+slow small-radius walking arcs and reversal transients remains.
+
+Scroll roll: was sign-mapped (scroll direction flipped tumble,
+read as rolling backward) and in place. Now always forward over
+the head (positive pitch), scroll rate sets intensity only; far
+from cursor (>1.8u) roll persists and tumbles toward the cursor
+(cap 3.8 u/s, spin matched to ground travel /0.27u ball radius,
+yaw steering capped), near = short forward roll and recover.
+Detailed Anim.roll phases (tuck/push/squash/tail wrap/ear flatten/
+contact blink) + rollArcs effect (spin arcs + dust puffs). Click
+interrupts (press priority), repeated scroll chains. test_roll.js
+8 PASS; all suites pass.

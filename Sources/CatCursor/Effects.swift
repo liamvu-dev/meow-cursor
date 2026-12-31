@@ -22,6 +22,7 @@ enum Effects {
             case .stars: stars(ctx, CGFloat(e.t), head, scale)
             case .shakeLines: shakeLines(ctx, CGFloat(e.t), scale)
             case .loadDots: loadDots(ctx, CGFloat(e.t), head, scale, top)
+            case .rollArcs: rollArcs(ctx, CGFloat(e.t), scale)
             }
             ctx.restoreGState()
         }
@@ -178,6 +179,30 @@ enum Effects {
         for i in 0..<3 {
             let ph = (t * 1.25 - CGFloat(i) * 0.16).truncatingRemainder(dividingBy: 1), up = ph > 0 && ph < 0.45 ? sin(ph / 0.45 * .pi) : 0
             sticker(ctx, dot, at: CGPoint(x: head.x + CGFloat(i - 1) * r * 3.5, y: head.y + max(s * 0.47, top + s * 0.10) + up * s * 0.12), size: r * 2 * grow, rot: 0, up > 0.05 ? 0xF9A94B : 0xFFD9A0, alpha: 1)
+        }
+    }
+
+    // MARK: Roll spin arcs + dust puffs at ground contact (fork)
+    private static func rollArcs(_ ctx: CGContext, _ t: CGFloat, _ s: CGFloat) {
+        let cy = s * 0.30, fade = ease(0, 0.10, t)
+        Sticker.faded(ctx, 0.85 * fade, in: CGRect(x: -s, y: 0, width: s * 2, height: s * 1.1)) {
+            for i in 0..<3 {
+                let a0 = t * 9 + CGFloat(i) * 2 * .pi / 3
+                let p = CGMutablePath()
+                p.addArc(center: CGPoint(x: 0, y: cy), radius: s * (0.52 + 0.07 * CGFloat(i)),
+                         startAngle: a0, endAngle: a0 + 0.85, clockwise: false)
+                Sticker.stroke(ctx, p, Sticker.white, 4.6)
+                Sticker.stroke(ctx, p, Sticker.ink, 1.9)
+            }
+        }
+        let dot = CGPath(ellipseIn: CGRect(x: -0.5, y: -0.36, width: 1, height: 0.72), transform: nil)
+        for i in 0..<4 {
+            let a = (t * 2.2 + CGFloat(i) * 0.27).truncatingRemainder(dividingBy: 1)
+            let px = -s * (0.18 + 0.45 * a) + sin(CGFloat(i) * 7) * s * 0.05
+            let py = s * 0.03 + sin(a * .pi) * s * 0.10
+            sticker(ctx, dot, at: CGPoint(x: px, y: py),
+                    size: s * (0.10 + 0.13 * a), rot: 0, 0xE8DFD2,
+                    alpha: 0.44 * fade * (1 - a))
         }
     }
 

@@ -18,7 +18,7 @@ struct InputFrame {
 }
 
 struct Effect {
-    enum Kind: CaseIterable { case hearts, zzz, meow, stars, shakeLines, loadDots }
+    enum Kind: CaseIterable { case hearts, zzz, meow, stars, shakeLines, loadDots, rollArcs }
     var kind: Kind
     /// 這個特效出現了幾秒
     var t: Float
