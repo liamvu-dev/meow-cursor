@@ -155,14 +155,18 @@ enum Anim {
     /// 單手拍：先收再打出去，按住不放就一直壓著。目標在高處（背對觀眾時）會站起來搆。
     static func paw(_ c: AnimContext, t: Float, left: Bool) -> Pose {
         var p = move(c)
-        let k = smooth(0, 0.06, t) * c.press, side: Float = left ? 1 : -1
+        // Fork realism: a short wind-up (paw draws back, body crouches)
+        // before the strike lands at ~0.14 s -- quick, but not instant.
+        let wind = bump(t / 0.11) * c.press
+        let k = smooth(0.045, 0.14, t) * c.press, side: Float = left ? 1 : -1
         let up = smooth(0.45, 0.85, c.target.z), low = 1 - up
         let far = clamp01((c.target.x - 0.45) / 0.3) * low
         let rest = left ? p.pawFL : p.pawFR, other = left ? p.pawFR : p.pawFL
         p.hip = simd_mix(p.hip, V3(-0.12, 0, 0.32), V3(repeating: up * k)) + V3(0.03 * far, 0, 0.01 * low) * k
         p.chest = simd_mix(p.chest, V3(0.05, 0, 0.62), V3(repeating: up * k)) + V3(0.05 + 0.05 * far, side * 0.01, -0.03 - 0.04 * far) * (k * low)
         p.head = simd_mix(p.head, V3(0.06, -side * 0.05, 0.84), V3(repeating: up * k)) + V3(0.05 + 0.03 * far, -side * 0.03, -0.05 - 0.03 * far) * (k * low)
-        let hit = rest + (c.target - rest) * k + V3(-0.02, 0, 0.10) * bump(t / 0.09)
+        let hit = rest + (c.target - rest) * k + V3(-0.055, side * 0.02, 0.055) * wind + V3(-0.02, 0, 0.10) * bump(max(0, t - 0.045) / 0.11)
+        p.chest.z -= wind * 0.025; p.head.z -= wind * 0.02; p.earBack += wind * 0.18
         let idle = simd_mix(other, V3(0.20, -side * 0.08, 0.50), V3(repeating: up * k))
         if left { p.pawFL = hit; p.pawFR = idle } else { p.pawFR = hit; p.pawFL = idle }
         // Fork: standing up to reach a high target, stub hind legs step
@@ -185,7 +189,7 @@ enum Anim {
     /// 中鍵：站起來張開雙手。
     static func both(_ c: AnimContext, t: Float) -> Pose {
         var p = stand(c)
-        let k = smooth(0, 0.12, t)
+        let k = smooth(0.03, 0.18, t) // crouch/anticipation before rearing up
         let w = sin(t * 11) * 0.02
         p.hip = simd_mix(p.hip, V3(-0.12, 0, 0.30), V3(repeating: k))
         p.chest = simd_mix(p.chest, V3(0.02, 0, 0.60), V3(repeating: k))

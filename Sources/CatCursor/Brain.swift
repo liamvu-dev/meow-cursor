@@ -24,6 +24,25 @@ final class Brain {
     private static let ballZ: Float = 0.17 // 毛線球中心離地高度（單位）
     private let ropeLength = 13.0        // 移動超過這個距離才改變朝向
 
+    // MARK: Fork realistic locomotion (docs/fork-motion-realism.md)
+    // Ground units: 1 unit ~= cat standing height/body length on screen.
+    // The cat has its own speed limit no matter how fast the pointer
+    // moves; velocity, acceleration, jerk and yaw rate are all capped,
+    // so direction reversals arc over time instead of flipping.
+    private enum Motion {
+        static let perceptionDelay = 0.07   // s, sensory/motor delay before chasing
+        static let maxWalk: Double = 2.4    // units/s
+        static let maxRun: Double = 6.2     // units/s, hard cap (539 pt/s at scale 87)
+        static let maxPress: Double = 7.0   // pounce toward a click, still finite
+        static let maxDrag: Double = 5.4
+        static let accel: Double = 12       // units/s^2
+        static let brake: Double = 16
+        static let jerk: Double = 90        // units/s^3, acceleration continuity
+        static let steerTau = 0.12
+        static let arriveTau = 0.42
+        static let yawAccel: Float = 12     // rad/s^2
+    }
+
     // MARK: 位置與朝向
     private var started = false
     private var pointer = D2(0, 0), root = D2(0, 0)
@@ -32,6 +51,21 @@ final class Brain {
     private var tailEnd = D2(0, 0)
     private var facingRight = true
     private var dragBlend: Float = 0
+    // Physical locomotion state (ground units/s). Root is screen pt.
+    private var vel = D2(0, 0), accel = D2(0, 0), desiredVel = D2(0, 0)
+    private var goalDelta = D2(0, 0)       // ground units, root -> goal
+    private var pointerHistory: [(Double, D2)] = []
+    private var pointerVel = D2(0, 0)      // ground units/s, smoothed
+    private var perceivedSmooth: D2?       // low-passed perceived pointer (locomotion goal)
+    private var headLead: Float = 0, lean: Float = 0, leanVel: Float = 0
+    private var turnLean: Float = 0, turnLeanVel: Float = 0
+    private var tailLag: Float = 0, tailLagVel: Float = 0
+    private var crouch: Float = 0, crouchVel: Float = 0
+    private var stillT: Double = 0, startT: Double = -1
+    private var runLatch = false, movingLatch = false
+    // Wake-up sequence: lift head -> stretch -> stand -> speed ramp.
+    private var wakeT: Double = -1, wakeFrom: Mode = .sleep
+    private var wakeLift = 0.30, wakeStretch = 0.85, wakeStand = 0.25, wakeRamp = 1.1
     /// 身體往前伸長的動作（倒下、伸懶腰、趴睡）要多退開幾單位，才不會壓住點擊點
     private var backOff: Float = 0
 
@@ -84,17 +118,19 @@ final class Brain {
         }
         let moved = now - pointer; pointer = now
         clock += step
-
+        let modeBefore = mode
+        updatePerception(now, unit, step)
         updateIdle(step, busy: f.busy)
         updateButtons(f, dt)
         updateScroll(f.scroll, raw: raw, dt: dt)
         updateShake(moved, dt)
         if f.volumeChanged, press == nil { wake(); if (meowT ?? 1) > 0.4 { meowT = 0; if mode == .meow { restart(0.08) } } }
         updatePlay(dt)
+        updateWakeTrigger(modeBefore, moved, dt)
 
         // ---- 選模式，換了就記下差值 ----
         let next = pickMode()
-        if napping, ![.lie, .sleep].contains(next) { wantStretch = true }
+        if napping, ![.lie, .sleep].contains(next), wakeT < 0 { wantStretch = true }
         napping = playing == nil && [.lie, .sleep].contains(next)
         if next != mode {
             restart(blendFor(from: mode, to: next)); unrolling = mode == .roll && next == .move; mode = next
@@ -102,9 +138,11 @@ final class Brain {
         } else { modeT += dt }
         blendAge += dt
 
-        updateYaw(dt)
         let before = root
         follow(unit, raw)
+        updateYaw(dt)
+        updateSecondary(dt)
+        if simd_length(vel) > 0.5 { idle = 0; rest = 0 } // still chasing: rest clock starts on arrival
         updateGait(root - before, unit, raw)
         updateYarn(moved, unit, dt)
         updateBlink(step)
@@ -116,6 +154,7 @@ final class Brain {
         c.press = pressed; c.blink = bump(Float(blinkT) / 0.16)
         c.target = reach((pointer - root) / unit)
         var p = pose(c)
+        applySecondary(&p)
         if blendAge <= dt { delta = difference(last, p) }
         // 從球裡起身：先滾正，再伸展開
         let k = 1 - smooth(unrolling ? blendTime * 0.35 : 0, blendTime, blendAge)
@@ -132,7 +171,7 @@ final class Brain {
         o.yarn = mode == .drag && !f.carrying; o.yarnAngle = yarnAngle
         if clickAge >= 0 { o.clickAge = clickAge; clickAge += raw; if clickAge > 10 { clickAge = -1 } }
         let calm = mode == .sleep || mode == .lie || (mode == .move && idle > sitAt + 2)
-        o.active = !(calm && modeT > 1 && blendAge > blendTime && moving < 0.01 && abs(yawVel) < 0.02 && idle > 1)
+        o.active = !(calm && modeT > 1 && blendAge > blendTime && moving < 0.01 && abs(yawVel) < 0.02 && idle > 1 && simd_length(vel) < 0.01 && wakeT < 0)
         // 睡熟了：Zzz 剛開始那 2.7 秒還沒有循環，所以晚一點
         if !o.active, playing == nil, press == nil, mode == .sleep, modeT > 3.5 { o.nap = (side, Double(c.time), Double(modeT) - 0.6) }
         return o
@@ -228,6 +267,11 @@ final class Brain {
         if rollLeft > 0 { return .roll }
         if let m = shakeMode { return m }
         if meowT != nil { return .meow }
+        if wakeT >= 0 {
+            if wakeT < wakeLift { return wakeFrom }
+            if wakeT < wakeLift + wakeStretch { return .stretch }
+            if wakeT < wakeLift + wakeStretch + wakeStand { return .move }
+        }
         if idle < 0.15 { stretching = false; return .move }
         if busyT > 0 { stretching = false; return .load }
         // 睡醒後找空檔伸懶腰
@@ -248,14 +292,141 @@ final class Brain {
     private func restart(_ time: Float) { blendAge = 0; blendTime = time; modeT = 0 }
 
     private func blendFor(from a: Mode, to b: Mode) -> Float {
+        // Fork: transitions take visible time (anticipation / settle),
+        // paw actions stay quickest so clicks still feel responsive.
         switch b {
-        case .pawL, .pawR, .drag: return 0.07
-        case .both: return 0.09
-        case .move: return a == .roll ? 0.32 : [.pawL, .pawR, .meow].contains(a) ? 0.10 : 0.18
-        case .roll: return 0.14
-        case .dizzy, .meow, .purr: return 0.12
-        case .sit, .load, .groom, .stretch: return 0.35
-        case .lie, .sleep: return 0.7
+        case .pawL, .pawR, .drag: return 0.10
+        case .both: return 0.12
+        case .move: return a == .roll ? 0.38 : [.pawL, .pawR, .meow].contains(a) ? 0.14 : [.sit, .groom, .lie, .sleep, .stretch].contains(a) ? 0.30 : 0.22
+        case .roll: return 0.16
+        case .dizzy, .meow, .purr: return 0.16
+        case .sit, .load, .groom: return 0.45
+        case .stretch: return 0.40
+        case .lie, .sleep: return 0.85
+        }
+    }
+
+    // MARK: - Perception, wake-up, secondary motion
+
+    private func groundDelta(_ screen: D2, _ unit: Double) -> D2 {
+        D2(screen.x / unit, screen.y / (unit * Double(Rig.sinB)))
+    }
+
+    /// The locomotion target is the pointer as perceived ~70 ms ago
+    /// (trained-cat limb response latency is 50-70 ms; untrained
+    /// 100-300 ms -- see docs/fork-motion-realism.md). Click paw
+    /// targets and the marker still use the live pointer, so click
+    /// accuracy is not delayed, only the body's chase.
+    private func updatePerception(_ now: D2, _ unit: Double, _ dt: Double) {
+        pointerHistory.append((clock, now))
+        while pointerHistory.count > 2, pointerHistory[1].0 <= clock - Motion.perceptionDelay - 0.25 {
+            pointerHistory.removeFirst()
+        }
+        if let old = pointerHistory.first(where: { $0.0 >= clock - 0.12 }) ?? pointerHistory.first {
+            let span = max(clock - old.0, 0.001)
+            var v = groundDelta(now - old.1, unit) / span
+            let sp = simd_length(v)
+            if sp > Motion.maxRun { v *= Motion.maxRun / sp }
+            pointerVel += (v - pointerVel) * Double(ease(Float(dt), 0.07))
+        }
+    }
+
+    private func perceivedPointer() -> D2 {
+        let t = clock - Motion.perceptionDelay
+        var best = pointerHistory.first?.1 ?? pointer
+        for (time, p) in pointerHistory {
+            if time <= t { best = p } else { break }
+        }
+        return best
+    }
+
+    /// Waking is a sequence, not a state flip: ear/head lift, stretch
+    /// (pandiculation), stand/settle, then a walk->run speed ramp.
+    /// Sitting/grooming cats get a shorter version. A click can still
+    /// interrupt with a paw, but body speed stays capped by the ramp.
+    private func updateWakeTrigger(_ modeBefore: Mode, _ moved: D2, _ dt: Float) {
+        if wakeT >= 0 {
+            wakeT += Double(dt)
+            if wakeT > wakeLift + wakeStretch + wakeStand + wakeRamp { wakeT = -1 }
+            return
+        }
+        guard playing == nil, press == nil, idle < 0.15,
+              simd_length(moved) > 0.5 else { return }
+        switch modeBefore {
+        case .sleep:
+            wakeFrom = .sleep; wakeLift = 0.30; wakeStretch = 0.85; wakeStand = 0.25; wakeRamp = 1.1
+        case .lie:
+            wakeFrom = .lie; wakeLift = 0.25; wakeStretch = 0.60; wakeStand = 0.22; wakeRamp = 0.9
+        case .sit, .groom:
+            wakeFrom = modeBefore; wakeLift = 0.18; wakeStretch = 0; wakeStand = 0.22; wakeRamp = 0.7
+        default:
+            return
+        }
+        wakeT = 0; wantStretch = false; stretching = false
+    }
+
+    /// Speed cap multiplier from wake-up stage and start anticipation.
+    private func speedCapFactor() -> Double {
+        var f = 1.0
+        if wakeT >= 0 {
+            let standEnd = wakeLift + wakeStretch + wakeStand
+            if wakeT < wakeLift + wakeStretch { f = 0 }
+            else if wakeT < standEnd {
+                f = (Motion.maxWalk / Motion.maxRun) * smoothD(0, 1, (wakeT - wakeLift - wakeStretch) / max(wakeStand, 0.01))
+            } else {
+                let r = smoothD(0, 1, (wakeT - standEnd) / wakeRamp)
+                f = Motion.maxWalk / Motion.maxRun + (1 - Motion.maxWalk / Motion.maxRun) * r
+            }
+        }
+        if startT >= 0, startT < 0.16 {
+            f *= 0.15 + 0.85 * smoothD(0, 1, startT / 0.16)
+        }
+        return f
+    }
+
+    private func lerpD(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+    private func smoothD(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+    }
+
+    /// Springs for lean / turn bank / tail lag / crouch: parts start
+    /// and stop at different times (follow-through, overlapping
+    /// action), with a little overshoot when settling.
+    private func updateSecondary(_ dt: Float) {
+        guard dt > 0 else { return }
+        let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
+        let longAccel = Float(simd_dot(accel, facing))
+        let latAccel = Float(accel.x * facing.y - accel.y * facing.x)
+        func spring(_ x: inout Float, _ v: inout Float, _ target: Float, _ k: Float, _ damp: Float) {
+            v += ((target - x) * k - v * damp) * dt
+            x += v * dt
+        }
+        spring(&lean, &leanVel, max(-0.16, min(0.16, longAccel * 0.012)), 55, 9)
+        spring(&turnLean, &turnLeanVel, max(-0.22, min(0.22, -yawVel * Float(simd_length(vel)) * 0.018 - latAccel * 0.006)), 48, 8.5)
+        spring(&tailLag, &tailLagVel, max(-0.55, min(0.55, -yawVel * 0.16 - latAccel * 0.010)), 28, 6)
+        var crouchTarget: Float = 0
+        if startT >= 0, startT < 0.20 { crouchTarget = bump(Float(startT) / 0.20) }
+        if wakeT >= wakeLift + wakeStretch, wakeT < wakeLift + wakeStretch + wakeStand + 0.15 {
+            crouchTarget = max(crouchTarget, 0.7)
+        }
+        if simd_length(vel) > 2.5, longAccel < -6 { crouchTarget = max(crouchTarget, 0.55) } // braking settle
+        spring(&crouch, &crouchVel, crouchTarget, 70, 10)
+        if startT >= 0 { startT += Double(dt); if startT > 0.45 { startT = -1 } }
+    }
+
+    private func applySecondary(_ p: inout Pose) {
+        let rest: Float = [.sit, .groom, .lie, .sleep].contains(mode) ? 0.3 : 1
+        p.headYaw += headLead * rest
+        p.lookY += headLead * 0.02 * rest
+        p.roll += turnLean
+        p.chest.x -= lean * 0.35; p.head.x -= lean * 0.5; p.hip.x += lean * 0.15
+        p.hip.z -= crouch * 0.035; p.chest.z -= crouch * 0.05; p.head.z -= crouch * 0.04
+        p.arch += crouch * 0.04
+        p.tailYaw += tailLag; p.tailYawCurl += tailLag * 0.45
+        if mode == .move || mode == .meow {
+            let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
+            let longAccel = Float(simd_dot(accel, facing))
+            p.earBack += min(0.35, Float(simd_length(vel)) * 0.035 + max(0, longAccel) * 0.008)
         }
     }
 
@@ -306,39 +477,47 @@ final class Brain {
 
     /// 停下幾秒後轉回斜前方，看得到臉
     static let lookAway = 3.0
+    /// Body yaw follows the velocity (or the goal when slow), with a
+    /// speed-dependent yaw-rate cap and angular-acceleration cap:
+    /// at run speed a 180-degree reversal arcs over ~1 s instead of
+    /// flipping. The head leads the turn (headLead spring target is
+    /// set here, applied in applySecondary).
     private func updateYaw(_ dt: Float) {
-        // 指標拖著繩子走，繩子的方向就是朝向
-        var rope = pointer - tailEnd
-        let len = simd_length(rope)
-        if len > ropeLength + 0.5 {
-            rope /= len; tailEnd = pointer - rope * ropeLength
-            if abs(rope.x) > 0.25, shakeMode == nil { facingRight = rope.x > 0 }
-            // 畫面上下被壓扁，換回地面的方向
-            var a = Float(atan2(rope.y / Double(Rig.sinB), abs(rope.x))) * 180 / .pi
-            if mode == .drag { a = min(a, 30) }
-            let t = (facingRight ? a : 180 - a) * .pi / 180
-            if abs(wrapPi(t - yawTarget)) > 0.2 { yawTarget = t }
-        }
+        let speed = simd_length(vel)
         let quarter: Float = facingRight ? -50 : -130
+        var target = yawTarget
         switch mode {
-        case .move where idle < Brain.lookAway, .pawL, .pawR, .meow: break
-        case .drag: if sin(yawTarget) > 0.52 { yawTarget = (facingRight ? 30 : 150) * .pi / 180 }
-        case .both: yawTarget = (facingRight ? -72 : -108) * .pi / 180 // 轉向觀眾，兩隻手才都看得到
-        case .roll: yawTarget = (facingRight ? -40 : -140) * .pi / 180
-        default: yawTarget = quarter * .pi / 180
+        case .both:
+            target = (facingRight ? -72 : -108) * .pi / 180
+        case .roll:
+            target = (facingRight ? -40 : -140) * .pi / 180
+        case .drag:
+            if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
+            else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
+            if sin(target) > 0.52 { target = (facingRight ? 30 : 150) * .pi / 180 }
+        case .move, .pawL, .pawR, .meow:
+            if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
+            else if simd_length(goalDelta) > 0.35 { target = Float(atan2(goalDelta.y, goalDelta.x)) }
+            else if idle > Brain.lookAway { target = quarter * .pi / 180 }
+        default:
+            if idle > Brain.lookAway || [.sit, .groom, .lie, .sleep, .load].contains(mode) {
+                target = quarter * .pi / 180
+            }
         }
-        // 走最短的方向；但左右反向時不從背後轉，從面向觀眾那側過去
-        func chart(_ a: Float) -> Float { let w = wrapPi(a); return w > .pi / 2 ? w - tau : w } // (-270°, 90°]
-        let short = wrapPi(yawTarget - yaw)
-        let diff = abs(short) > 1.75 ? chart(yawTarget) - chart(yaw) : short
-        // 臨界阻尼，dt 再大也穩定
+        yawTarget = target
+        if abs(cos(yaw)) > 0.25, shakeMode == nil { facingRight = cos(yaw) > 0 }
+        let diff = wrapPi(yawTarget - yaw)
+        // Head/eyes look into the turn before the body gets there.
+        let leadTarget = max(-0.5, min(0.5, diff * 0.38))
+        headLead += (leadTarget - headLead) * ease(dt, 0.055)
         guard dt > 0 else { return }
-        let omega: Float = 26, x = omega * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
-        let temp = (yawVel - omega * diff) * dt
-        let nv = (yawVel - omega * temp) * e, left = (-diff + temp) * e
-        yawVel = max(-18, min(18, nv))
-        yaw = chart(yaw + max(-18 * dt, min(18 * dt, diff + left)))
-        if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yaw = chart(yawTarget); yawVel = 0 }
+        let rateCap: Float = [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 1.6
+            : speed < 0.5 ? 3.6 : speed < Motion.maxWalk ? 3.4 : 3.2
+        let desiredYawVel = max(-rateCap, min(rateCap, diff / 0.16))
+        let dv = max(-Motion.yawAccel * dt, min(Motion.yawAccel * dt, desiredYawVel - yawVel))
+        yawVel += dv
+        yaw = wrapPi(yaw + yawVel * dt)
+        if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yawVel = 0 }
         dragBlend += ((mode == .drag ? 1 : 0) - dragBlend) * ease(dt, 0.05)
         if dragBlend < 1e-3 { dragBlend = 0 }
         let far: Float = [.dizzy: 0.36 + (room.ear + room.wide) * 1.1, .stretch: 0.24, .sleep: 0.10, .lie: 0.06][mode] ?? 0
@@ -346,35 +525,103 @@ final class Brain {
         if abs(far - backOff) < 1e-3 { backOff = far }
     }
 
+    /// Physical follow: steering toward a desired velocity (arrive +
+    /// pointer-velocity feedforward), with acceleration, brake and
+    /// jerk caps and a hard max speed. The cat lags, arcs and settles
+    /// like a body; it can never teleport after a fast flick.
     private func follow(_ unit: Double, _ dt: Float) {
-        let goal = pointer - offset(yaw) * unit
-        // 手要碰得到點擊點，所以按著的時候跟得更緊
-        root += (goal - root) * Double(ease(dt, press != nil ? 0.02 : 0.05))
-        if simd_distance(root, goal) < 0.02 { root = goal }
+        let perceived = perceivedPointer()
+        // Extra low-pass on the chase goal: rapid up/down wiggling
+        // around the cat is watched, not chased reversal-for-reversal.
+        if let ps = perceivedSmooth {
+            perceivedSmooth = ps + (perceived - ps) * Double(ease(dt, 0.09))
+        } else { perceivedSmooth = perceived }
+        let goal = (perceivedSmooth ?? perceived) - offset(yaw) * unit
+        goalDelta = groundDelta(goal - root, unit)
+        let dist = simd_length(goalDelta)
+        let speed = simd_length(vel)
+        if speed < 0.25 { stillT += Double(dt) } else { stillT = 0 }
+
+        var cap: Double
+        switch mode {
+        case .move, .meow: cap = Motion.maxRun
+        case .pawL, .pawR, .both: cap = Motion.maxPress
+        case .drag: cap = Motion.maxDrag
+        default: cap = 0
+        }
+        if playing != nil { cap = 0 }
+        // Anticipation: starting from rest toward a far goal, crouch
+        // and ramp for ~0.16 s instead of launching instantly.
+        if mode == .move, startT < 0, stillT > 0.25, speed < 0.25, dist > 0.8 {
+            startT = 0
+        }
+        cap *= speedCapFactor()
+        // Close maneuvering is walking, not sprinting: near the goal
+        // the cat plants and turns instead of orbiting at run speed.
+        if mode == .move || mode == .meow {
+            cap = min(cap, lerpD(Motion.maxWalk, Motion.maxRun, smoothD(0.8, 2.2, simd_length(goal - root) / unit)))
+        }
+
+        var desired = D2(0, 0)
+        if cap > 0, dist > 0.02 {
+            let arrive = min(cap, dist / Motion.arriveTau)
+            desired = goalDelta / dist * arrive + pointerVel * 0.45
+            let dsp = simd_length(desired)
+            if dsp > cap { desired *= cap / dsp }
+        }
+        desiredVel = desired
+        guard dt > 0 else { return }
+        // Substep so jerk/accel caps behave the same at 30-120 Hz.
+        let steps = max(1, Int((Double(dt) / (1.0 / 120)).rounded(.up)))
+        let h = Double(dt) / Double(steps)
+        for _ in 0..<steps {
+            var raw = (desired - vel) / Motion.steerTau
+            let opposing = simd_dot(vel, raw) < 0
+            let aMax = opposing ? Motion.brake : Motion.accel
+            let ra = simd_length(raw)
+            if ra > aMax { raw *= aMax / ra }
+            var da = raw - accel
+            let dl = simd_length(da), maxDa = Motion.jerk * h
+            if dl > maxDa { da *= maxDa / dl }
+            accel += da
+            vel += accel * h
+            let sp = simd_length(vel), hard = max(cap, 0.0001)
+            if sp > hard { vel *= hard / sp }
+            if cap == 0, simd_length(vel) < 0.005 { vel = D2(0, 0); accel = D2(0, 0) }
+            root += D2(vel.x * unit, vel.y * unit * Double(Rig.sinB)) * h
+        }
+        goalDelta = groundDelta(goal - root, unit)
     }
 
     private func updateGait(_ d: D2, _ unit: Double, _ dt: Float) {
         guard dt > 0 else { return }
-        // 螢幕位移換回地面距離，順著身體的方向才算步伐，倒退就倒著走
-        let g = V2(Float(d.x / unit), Float(d.y / unit) / Rig.sinB), f = V2(cos(yaw), sin(yaw))
-        let along = simd_dot(g, f), across = abs(g.x * f.y - g.y * f.x)
-        let dist = (abs(along) + across * 0.5) * (along < -across * 0.5 ? -1 : 1)
-        gaitSpeed += (abs(dist) / dt - gaitSpeed) * ease(dt, 0.05)
-        run += (smooth(2.2, 3.6, gaitSpeed) - run) * ease(dt, 0.08)
-        moving += (smooth(0.12, 0.5, gaitSpeed) - moving) * ease(dt, 0.045)
+        // Gait is driven by the body's actual ground velocity, so leg
+        // speed always matches ground speed (no skating). Walk<->run
+        // and moving use hysteresis so the gait does not flicker at a
+        // threshold while accelerating or braking.
+        let speed = Float(simd_length(vel))
+        gaitSpeed += (speed - gaitSpeed) * ease(dt, 0.07)
+        if runLatch { if speed < 2.5 { runLatch = false } }
+        else if speed > 3.3 { runLatch = true }
+        let runTarget: Float = runLatch ? max(0.65, smooth(2.6, 3.8, speed)) : smooth(2.6, 3.8, speed) * 0.5
+        run += (runTarget - run) * ease(dt, 0.16)
+        if movingLatch { if speed < 0.12, abs(yawVel) < 0.5 { movingLatch = false } }
+        else if speed > 0.32 || abs(yawVel) > 0.9 { movingLatch = true }
+        let movingTarget: Float = movingLatch ? 1 : smooth(0.08, 0.4, speed)
+        moving += (movingTarget - moving) * ease(dt, 0.09)
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
-        // 一個循環走幾單位，要跟 Anim.walk / run 的步幅一致才不會滑步；太快時限制頻率，不然腿會閃
-        // Fork: stride scales with Physique.leg (see AnimContext.leg), so the
-        // cycle does too; short legs may cycle faster (cap / sqrt(leg)) since
-        // each step is smaller. leg = 1 keeps the original numbers exactly.
-        // Walk stride uses Anim.gaitScale (sqrt(leg) for stub legs) while
-        // run still scales by leg, so the cycle lerps between the two.
+        // Stride cycle matched to Anim.walk/run; turning in place also
+        // steps (equivalent ground distance from yaw rate).
         let leg = max(physique.leg, 0.25)
         let cycle = lerp(0.25 / 0.6 * Anim.gaitScale(leg), 0.46 / 0.42 * leg, run), cap = lerp(6.5, 8, run) / sqrt(leg)
-        let r = abs(dist) / dt / cycle, knee = cap * 0.8
+        let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
+        let along = Float(simd_dot(vel, facing))
+        let turnStep = abs(yawVel) * 0.16
+        let groundRate = max(abs(along), turnStep)
+        let r = groundRate / cycle, knee = cap * 0.8
         let rate = r < knee ? r : knee + cap * 0.2 * (1 - exp(-(r - knee) / (cap * 0.2)))
-        gait += (dist < 0 ? -rate : rate) * min(dt, 0.1)
-        if playing == .move || playing == .drag { // 試播：原地走給你看
+        gait += (along < -0.05 ? -rate : rate) * min(dt, 0.1)
+        if playing == .move || playing == .drag {
             run = playing == .move ? smooth(1.2, 1.5, playT) : 0; moving = 1; gait += 2 * min(dt, 0.1)
         }
         gait -= gait.rounded(.down)

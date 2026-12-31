@@ -1,0 +1,164 @@
+# Fork motion realism: delay, inertia, turning, waking
+
+User direction (2026-12-31): the cat must lag like a real animal. When
+the pointer moves fast the cat has its own fixed maximum speed and
+cannot go faster; moving the pointer up/down around the cat must not
+flip its direction instantly; starting, stopping and waking up all
+take time. "Correct in code" is not enough — it has to read like real
+life. Every scheduled check session must include one research/test
+task against the criteria in this document (see TASKS.md standing
+section).
+
+Units: ground units, 1 unit ≈ cat standing height / body length.
+Default scale 87 pt/unit, so 1 unit/s = 87 pt/s on screen (vertical
+screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
+
+## Research findings
+
+### Reaction / perception delay is real, and bounded
+
+- Trained cats in a limb-tracking task show response latencies of
+  typically 50–70 ms from perturbation to first force change
+  (Ghez & Vicario 1978). Untrained, the same cats took 100–300 ms.
+  Whisker input was ~15–20 ms faster than vision, consistent with
+  retinal transmission delay.
+  https://pubmed.ncbi.nlm.nih.gov/700004/
+- Visual temporal integration in cats saturates around ~83 ms
+  stimulus duration, i.e. the visual system integrates over tens of
+  milliseconds, not instantaneously.
+  https://jov.arvojournals.org/article.aspx?articleid=2771759
+- Conclusion for the cursor cat: a ~70 ms perception delay before the
+  *body* starts chasing is realistic and still feels responsive.
+  Click paw targets and the marker stay on the live pointer so click
+  accuracy is never delayed — only locomotion lags.
+
+### Speeds and gaits
+
+- Comfortable cat walking measured on pressure walkways/treadmills:
+  ~0.6–0.7 m/s, stride length ~0.48–0.52 m, gait cycle ~0.66–0.8 s.
+  https://bvajournals.onlinelibrary.wiley.com/doi/10.1136/vr.160.15.512
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC12753478/
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC11654939/table/pone.0314629.t002/
+- Walk→trot transition around 1 m/s (Froude ≈ 0.5); stealthy walking
+  keeps the centre of mass low with poor pendular energy recovery.
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC2583958/
+- A real cat is ~0.45 m long, so walk ≈ 1.5 body-lengths/s and the
+  walk/trot boundary ≈ 2.2 BL/s. A cursor cat scaled literally would
+  feel sluggish crossing a screen, so the fork keeps the *ratios*
+  (walk cap, run several times walk, gait tied to ground speed) but
+  runs snappier: walk cap 2.4 u/s, run cap 6.2 u/s (539 pt/s at
+  scale 87). The run cap also matches the existing gait-frequency
+  cap: run cycle 0.46/0.42·leg units at leg 0.5 and frequency cap
+  8/√0.5 ≈ 11.3 Hz give ≈ 6.2 u/s before feet must slide.
+
+### Turning, acceleration, stopping
+
+- Steering-behaviour theory (Reynolds): lifelike motion comes from
+  clamping both maximum speed and maximum steering force.
+  `steering = desiredVelocity − velocity`, clamped, is what makes an
+  agent curve and bank instead of snapping onto a new heading;
+  *arrive* (desired speed ramping down inside a braking radius)
+  prevents overshoot/orbiting that pure *seek* produces.
+  https://interactiveprimer.com/concepts/computer-science/computer-animation/procedural/steering-behaviours
+  https://rays-python-gamedev.netlify.app/advanced/lesson_05_steering_flocking.html
+- Quadruped turning: shoulders lead, hips follow, spine bends; a
+  rigid root rotating in place makes some part slide sideways.
+  Front legs do most braking/turning, hind legs push.
+  https://www.animforgesystems.com/blog/dual-pivot-locomotion.html
+- Conclusion: velocity is a state with acceleration/brake/jerk caps;
+  body yaw follows velocity with a speed-dependent yaw-rate cap
+  (faster ⇒ wider arc); head/eyes lead the turn; close to the goal
+  the cat slows to walking manoeuvring instead of orbiting at run
+  speed; stopping is braking + settle overshoot, never a freeze.
+
+### Animation principles that sell weight
+
+- Anticipation: a small opposite/preparatory move (crouch before
+  launching) shows where energy comes from; without it actions look
+  uncaused. Follow-through/overlapping action: loose parts (tail,
+  ears, flesh) keep moving and settle after the body stops; parts
+  starting/stopping on the same frame read as a rigid block.
+  Slow in/out: real things accelerate from rest and decelerate
+  before stopping; spacing clusters near poses.
+  https://university2u.com/arts/animation-film-craft/timing-spacing-and-the-first-moving-pictures/
+  https://university2u.com/media-communication/character-animation/principles-timing-and-spacing/
+  https://www.clipstudio.net/en/animation/12-principles/
+
+### Waking up
+
+- Cats pandiculate on waking: a stretch-yawn sequence (forelegs
+  forward, spine dip/arch, hind legs in turn) that resets muscle
+  tone after inactivity before real movement. Compressed for a
+  cursor cat, the sequence is still staged: ear/head lift → stretch
+  → stand/settle → first steps at walk speed → run ramp. A sleeping
+  cat never goes sleep→full sprint in one frame.
+  https://www.catworld.site/behaviours/waking-stretch-pandiculation/
+  https://scienceinsights.org/do-lions-stretch-before-they-hunt-the-truth/
+
+## Parameters implemented (Brain.swift `Motion`, mirrored in web demo)
+
+| Parameter | Value | Justification |
+|---|---|---|
+| Perception delay | 0.07 s + goal low-pass τ 0.09 s | 50–70 ms trained-cat latency; low-pass = visual integration, wiggling is watched not chased |
+| Max walk | 2.4 u/s (209 pt/s) | ~walk/trot boundary ratio, snappier than literal scale |
+| Max run | 6.2 u/s (539 pt/s), hard cap | Fixed own speed; matches gait frequency cap at leg 0.5 |
+| Max press/pounce | 7.0 u/s | Click chase is a pounce, still finite |
+| Max drag | 5.4 u/s | Pushing the yarn ball is loaded locomotion |
+| Acceleration | 12 u/s² | 0→run in ~0.6 s with jerk limit |
+| Brake | 16 u/s² | Stop from run ≈ 0.4 s / ≈ 1.2 u, plus settle |
+| Jerk | 90 u/s³ | Acceleration continuity, no speed-graph corners |
+| Steering τ | 0.12 s | desired−velocity steering, clamped by accel/brake |
+| Arrive τ | 0.42 s | desired speed = dist/τ near goal, no orbit |
+| Pointer feedforward | 0.45 × smoothed pointer velocity | Cat predicts prey motion, lag without mush |
+| Yaw rate cap | 3.6 rad/s slow, 3.4 walk, 3.2 run, 1.6 rest | 180° reversal arcs over ~1.3 s at run |
+| Yaw accel cap | 12 rad/s² | Heading cannot snap even from rest |
+| Head lead | 0.38 × heading error, cap 0.5 rad, τ 0.055 s | Eyes/head look into turn before body |
+| Start anticipation | 0.16 s crouch + cap ramp from rest, far goal | Anticipation principle |
+| Wake (sleep) | lift 0.30 + stretch 0.85 + stand 0.25 + ramp 1.1 s | Pandiculation, compressed |
+| Wake (lie) | 0.25 + 0.60 + 0.22 + ramp 0.9 s | Shorter nap, shorter sequence |
+| Wake (sit/groom) | lift 0.18 + stand 0.22 + ramp 0.7 s | Already upright |
+| Gait hysteresis | run enter > 3.3, exit < 2.5 u/s; moving enter > 0.32, exit < 0.12 | No gait flicker at thresholds |
+| Paw strike | wind-up 0–0.11 s, lands ~0.14 s | Quick but not instant; marker stays exact |
+| Secondary springs | lean k55/d9, turn bank k48/d8.5, tail lag k28/d6, crouch k70/d10 | Follow-through with overshoot settle |
+
+## Audit: what was instant before (measured, scripted simulation)
+
+Old model: `follow()` exponential τ 0.05 s (velocity ∝ distance,
+unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
+
+| Scenario | Before | After (web-logic node tests) |
+|---|---|---|
+| Flick target 12 u | max speed ≈ 230 u/s | 6.2 u/s cap, arrival settles at goal |
+| Reversal at run | max speed ≈ 768 u/s, yaw rate 18 rad/s | 6.2 u/s, yaw ≤ 3.3 rad/s, heading flips in ~1.3 s |
+| Zigzag ±1.2 u around cat | speed ≈ 28 u/s, yaw 18 rad/s, total yaw travel ≈ 30.6 rad/4 s | speed ≤ 3.6 u/s, yaw ≤ 3.6 rad/s, cat manoeuvres near goal |
+| Pointer stops after 4 u/s | cat glued to pointer | brakes, settles at goal, no oscillation |
+| Wake from sleep, far target | instant chase at unbounded speed | first steps ≈ 1.3 s after trigger, near-full speed ≈ 2.3 s |
+| Click far / drag fast | unbounded | pounce ≤ 7.0 u/s, drag ≤ 5.4 u/s |
+
+## Realism criteria (re-test every scheduled session)
+
+1. Speed never exceeds mode cap (move 6.2, press 7.0, drag 5.4 u/s)
+   in flick/reversal/zigzag/drag scenarios.
+2. Yaw rate never exceeds cap for current speed; 180° reversal at
+   run takes 0.8–1.8 s, trajectory has no sharp V.
+3. Start from rest: visible anticipation, 0→walk ≈ 0.25 s,
+   0→run ≈ 0.6 s, acceleration graph continuous (jerk cap).
+4. Stop from run: ≈ 0.4 s braking, ≤ ~1.3 u stopping distance,
+   settle overshoot in lean/tail, no orbiting around goal.
+5. Wake from sleep: no locomotion during lift+stretch, first steps
+   at walk cap, full speed only after ramp.
+6. Zigzag around cat: cat watches/manoeuvres, does not flip heading
+   reversal-for-reversal; head leads, body follows.
+7. Gait: leg speed matches ground speed at all speeds (no skating
+   below cap), walk↔run hysteresis, turning in place steps.
+8. Click/drag/scroll/shake still work; marker exact; paw lands
+   ~0.14 s after click with wind-up.
+9. Trajectory plots (mouse vs cat) inspected: smooth arcs, lag
+   behind fast pointer, catch-up at own speed.
+
+Test scripts: `~/workspace/cat-cursor/motion-realism/`
+(`sim_motion.py` before/after model, `test_web_motion.js` scenario
+assertions on the actual web Brain, `plot_paths.py` trajectories).
+Web demo logic mirrors Swift; user feel-tests on web before Mac
+install. Linux cannot verify Mac build/feel — CI + user Mac test
+remain the final gate.
