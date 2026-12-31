@@ -6,11 +6,19 @@ import SwiftUI
 struct PanelPreset: Identifiable {
     let id: String, values: [String: Float]
     var title: String { tr("preset.\(id)") }
+    // Fork: presets are full physiques built on Physique.chibi, all 11
+    // fields spelled out. The upstream values were absolute numbers tuned
+    // around a home of 1, so on the chibi home (girth 1.86, leg 0.50,
+    // head 1.38) they inverted: "chubby" set girth 1.5, slimmer than the
+    // default cat, and "kitten" shrank the head and eyes. Spelling out
+    // every field also makes a preset land the same on a cat whose home
+    // is still the old standard shape; double-clicking a slider still
+    // returns that cat to its own home.
     static let all = [
-        PanelPreset(id: "kitten", values: ["head": 1.2, "eye": 1.1, "ear": 0.85, "neck": 0.9, "length": 0.84, "leg": 0.74, "legThick": 1.1, "tail": 0.66]),
-        PanelPreset(id: "chubby", values: ["girth": 1.5, "legThick": 1.25, "neck": 0.9, "tailThick": 1.2]),
-        PanelPreset(id: "legs", values: ["leg": 1.3, "legThick": 0.85, "neck": 1.2, "girth": 0.9]),
-        PanelPreset(id: "tail", values: ["tail": 1.3, "tailThick": 1.35]),
+        PanelPreset(id: "kitten", values: ["head": 1.45, "eye": 1.60, "ear": 0.85, "earSpread": 1.18, "neck": 0.72, "length": 0.60, "girth": 1.70, "leg": 0.45, "legThick": 1.80, "tail": 0.75, "tailThick": 1.45]),
+        PanelPreset(id: "chubby", values: ["head": 1.38, "eye": 1.50, "ear": 1.0, "earSpread": 1.18, "neck": 0.70, "length": 0.60, "girth": 1.95, "leg": 0.45, "legThick": 2.10, "tail": 1.05, "tailThick": 1.95]),
+        PanelPreset(id: "legs", values: ["head": 1.25, "eye": 1.35, "ear": 1.0, "earSpread": 1.05, "neck": 1.05, "length": 0.95, "girth": 1.15, "leg": 1.30, "legThick": 0.85, "tail": 1.10, "tailThick": 1.10]),
+        PanelPreset(id: "tail", values: ["head": 1.38, "eye": 1.50, "ear": 1.0, "earSpread": 1.18, "neck": 0.78, "length": 0.64, "girth": 1.70, "leg": 0.50, "legThick": 2.0, "tail": 1.30, "tailThick": 2.20]),
     ]
     func physique(on home: Physique) -> Physique {
         var p = home

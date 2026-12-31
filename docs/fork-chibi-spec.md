@@ -259,3 +259,22 @@ Desktop pixels are unchanged; the harness is now honest, so a cover
 count change on the next Mac run is the check catching up, not a
 regression (worst chibi click clearance 0.096 units vs 0.055 outline
 at S=58 still leaves margin). Not yet verified on a real Mac.
+
+## Shape presets rebased on the chibi home (2026-12-31)
+
+The four one-tap shape presets (kitten/chubby/legs/tail in
+PanelShape.swift) were absolute values tuned around a home physique of
+1, overriding only some fields. On the fork's chibi home (girth 1.86,
+leg 0.50, legThick 2.0, head 1.38, eye 1.50, tailThick 1.75) they
+inverted: "chubby" set girth 1.5 / legThick 1.25, slimmer than the
+default cat; "kitten" shrank head to 1.2 and eyes to 1.1; "tail" made
+the tail thinner (1.35 < 1.75); only "legs" still read as named
+(sim_presets.py). Presets are now full 11-field physiques built on
+Physique.chibi -- kitten pushes head/eye to the slider caps with a
+shorter tail, chubby pushes girth/legThick to their caps, legs keeps
+the fork face on a long-legged slimmer body, tail maxes tail length
+and thickness on a slightly slimmer body. Spelling out every field
+means a preset also lands identically on a cat whose home is still the
+old standard shape; sliders still return to that cat's own home.
+Preset ids and localisations are unchanged. Not yet verified on a
+real Mac.
