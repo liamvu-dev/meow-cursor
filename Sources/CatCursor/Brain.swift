@@ -722,7 +722,7 @@ final class Brain {
         // stance paws (counter-rotated by pawTurn) stay planted.
         turnBlend += ((stepTurn ? 1 : 0) - turnBlend) * ease(dt, 0.12)
         if turnBlend < 0.001 { turnBlend = 0 }
-        if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 8 // = Anim.turnSteps }
+        if turnBlend > 0.01 { turnU += wrapPi(yaw - prevYaw) / tau * 8 } // 8 = Anim.turnSteps
         prevYaw = yaw
         if abs(diff) < 1e-3, abs(yawVel) < 1e-2 { yawVel = 0 }
         if settled, abs(diff) < 0.01 { yawVel = 0 }
@@ -1107,13 +1107,19 @@ final class Brain {
         moving += (movingTarget - moving) * ease(dt, settled ? 0.05 : 0.09)
         if settled, moving < 0.01 { moving = 0; gaitSpeed = 0 }
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
-        // Stride cycle matched to Anim.walk/run; turning in place also
-        // steps (equivalent ground distance from yaw rate).
+        // Stride cycle matched to Anim.walk/run; turning also steps.
+        // Equivalent ground rate from yaw uses the paw radius from
+        // the body centre (~0.28-0.32): at 0.16 the cadence lagged
+        // the turn, stance lasted so long the planted paw hit the
+        // anatomical anchor clamp and slid (tight-circle stance
+        // slip 0.153 u/s at r=0.8 w=1, 0.104 at 0.32; measured
+        // 2027-01-01). Real cats gate stance->swing on unloading +
+        // hip extension, so a turning cat steps sooner, not later.
         let leg = max(physique.leg, 0.25)
         let cycle = lerp(0.18 / 0.6 * Anim.gaitScale(leg), 0.34 / 0.42 * leg, run), cap = lerp(9, 11, run) / sqrt(leg)
         let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
         let along = Float(simd_dot(vel, facing))
-        let turnStep = abs(yawVel) * 0.16
+        let turnStep = abs(yawVel) * 0.32
         let groundRate = max(abs(along), turnStep)
         let r = groundRate / cycle, knee = cap * 0.8
         let rate = r < knee ? r : knee + cap * 0.2 * (1 - exp(-(r - knee) / (cap * 0.2)))
