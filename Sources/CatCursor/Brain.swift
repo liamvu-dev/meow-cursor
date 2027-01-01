@@ -966,8 +966,14 @@ final class Brain {
         // Arrival deadband: close enough + slow enough = planted.
         // Velocity is zeroed exactly, root/yaw lock, legs stop. The
         // anchor stays until the pointer moves past the release
-        // threshold, so sub-pixel noise cannot wake the cat.
-        if anchored, press == nil, dist < 0.035, speed < 0.40 {
+        // threshold, so sub-pixel noise cannot wake the cat. Speed
+        // gate 0.12 (was 0.40): measured on web Brain 2027-01-01,
+        // the arrive glide reached the deadband still doing
+        // 0.19-0.23 u/s and zeroing it in one frame was a visible
+        // stop-snap (decel 22.6 u/s^2, above the 16 brake cap);
+        // at 0.12 the snap is <=0.12 u/s (decel within brake cap)
+        // and settle lands ~0.09 s later, still exactly still.
+        if anchored, press == nil, dist < 0.035, speed < 0.12 {
             settled = true
         }
         // Goal shifted under a settled cat (backOff shuffle into

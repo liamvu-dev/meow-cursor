@@ -192,7 +192,7 @@ cat is close, or the pointer is inside the body clearance
 which only shifts with backOff (lie/sleep shuffle). While the
 pointer is on the body the anchor point follows it but the retreat
 direction never re-decides; retreat is walk-capped. Arrival
-deadband (dist < 0.035 u, speed < 0.40 u/s) zeroes velocity
+deadband (dist < 0.035 u, speed < 0.12 u/s since 2027-01-01 15:27, was 0.40) zeroes velocity
 exactly, locks root/yaw (last <0.02 rad snapped), stops gait and
 secondary springs. Anchor releases when the pointer moves
 > max(6 pt, 0.07 u) away (outside the body), on far press or drag;
@@ -794,3 +794,27 @@ CI run 41 (`6fb33d5`) confirmed the previous session's stepTurn
 dwell on Swift: slip 7/7 both sizes, only the 12 touch NGs
 remain. Mac feel unverified (Linux).
 
+
+## Stop-from-run profile (2027-01-01 15:27, criterion 4)
+
+Measured on web Brain (`measure_stop2.js`, scale 87): pointer chases
+at 6.2 / 3.0 u/s and diagonal 4.38 u/s, then dead-stops with the cat
+1.8-3.1 u behind. Half speed in 0.33 s in all three (arrive tau
+0.42 exponential dominates, peak sustained decel ~13 u/s^2, inside
+the 16 brake cap), lean peaks 0.066-0.137 rad and decays with no
+sign flip (follow-through, no oscillation), no overshoot past the
+resting point, no orbit, settle exactly still. Full stop takes
+~1.0 s / ~2.4 u from run because the cat is still closing the gap
+to the goal -- that is an arrive glide, not pure braking; pure
+brake 6.2/16 = 0.39 s matches criterion 4 when the goal is at the
+stopping point.
+
+One flaw found: the arrival deadband zeroed velocity at speed
+< 0.40 u/s, and the glide reached it still doing 0.19-0.23 u/s, so
+the last step was a one-frame stop-snap (measured decel
+22.6 u/s^2, above the brake cap). Gate lowered to 0.12 u/s in
+Swift + web: snap <= 0.12 u/s, max decel 14.3 u/s^2, settle
+~0.09 s later (1.01 -> 1.10 s from run), all six web suites pass.
+Front legs do most braking in real quadrupeds (see turning
+section), so a hard final plant is fine -- an instant velocity
+cut is not.
