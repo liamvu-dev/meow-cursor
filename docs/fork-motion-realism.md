@@ -215,6 +215,19 @@ Web demo logic mirrors Swift; user feel-tests on web before Mac
 install. Linux cannot verify Mac build/feel — CI + user Mac test
 remain the final gate.
 
+Slow-creep crab-walk fix (2027-01-01 21:27): a pointer creeping at
+0.2-0.5 u/s inside body clearance kept re-anchoring with the entry
+facing, so the cat translated 45deg off its facing indefinitely
+(gait cadence 0.96 Hz vs 1.36 expected at 0.5 u/s, duty factor
+0.35-0.51 vs 0.62 stance, stance paws sliding sideways). Real cats
+stalk aligned with travel. Anchor yaw now yields to the velocity
+bearing when the cat translates crab-wise (velocity 0.12-1.2 rad off
+facing; a retreat, velocity opposing facing, is untouched). After:
+6.9deg off travel, cadence 1.35 Hz, duty ~0.64; straight-line slip
+worst 7.6% (down-screen slow, hind legs), circle slip unchanged.
+Lowering the anchor entry/release pointer-speed thresholds instead
+broke the on-body settled-head test, so the anchor itself is intact.
+
 ## Gaze/head tracking (2026-12-31, user requirement)
 
 Eyes and head always face the cursor while the mouse moves, even

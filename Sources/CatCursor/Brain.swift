@@ -961,6 +961,21 @@ final class Brain {
         if anchorPointer != nil, idle <= Brain.lookAway,
            ![.both, .roll, .drag].contains(mode) {
             target = anchorYaw
+            // Creeping pointer inside body clearance keeps
+            // re-anchoring with the entry facing; if the cat is
+            // translating crab-wise (velocity well off facing but
+            // in the forward half-plane, unlike a retreat where
+            // velocity opposes facing), steer the body onto its
+            // travel direction like a stalking cat instead of
+            // walking diagonally forever (web Brain measured 45deg
+            // off travel at 0.2-0.5 u/s, gait cadence 0.96 vs
+            // 1.36 Hz expected, stance paws sliding sideways;
+            // after: 6.9deg, cadence 1.35 Hz, duty ~0.64).
+            if speed > 0.15 {
+                let velBearing = Float(atan2(vel.y, vel.x))
+                let crab = abs(wrapPi(velBearing - yaw))
+                if crab > 0.12, crab < 1.2 { target = velBearing }
+            }
         }
         yawTarget = target
         if abs(cos(yaw)) > 0.25, shakeMode == nil { facingRight = cos(yaw) > 0 }
