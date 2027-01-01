@@ -1364,6 +1364,17 @@ final class Brain {
         } else if press == nil, playing == nil, wakeT < 0, !anchored,
                   mode == .move || mode == .meow,
                   abs(pointerErr) > 0.55, radial < 1.2,
+                  // Planted step turn only for a slow pointer: a fast
+                  // pointer sweeping past (figure-8 pacing at 3.5-5
+                  // u/s, measured 2027-01-02) swung the bearing
+                  // off-axis while the cat braked into the lobe end,
+                  // stepTurn planted it at v=0 twice a lap, then it
+                  // sprinted across -- stop-turn-sprint. A fast
+                  // pointer is a chase: keep arcing after it (same
+                  // 2.5 u/s fast-sweep threshold as anchor release).
+                  // Cat already still + fast circling pointer keeps
+                  // the planted turn (close-circle suite r1.5 w2.5).
+                  simd_length(pointerVel) < 2.5 || speed < 0.6,
                   (pointerDist < 2.1 && speed < (pointerDist < 1.6 ? 2.8 : 1.1))
                       || (speed < 0.35 && dist > 0.8) {
             stepTurn = true

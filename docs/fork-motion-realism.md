@@ -1403,3 +1403,36 @@ replica 0 wrong at sizes 58/91, drag-release baseline unchanged
 Criterion 15: steady-speed square pacing must not stop-and-sprint
 -- corner min speed stays a substantial fraction of pointer speed
 and straight-line max stays near it at walk pace.
+
+## Figure-8 pacing / stepTurn fast-pointer gate (2027-01-02)
+
+Research: in running turns, quadruped body rotation precedes the
+deflection in heading and happens in stride-synchronised bouts while
+speed is largely maintained (Walter 2003, J Exp Biol 206:1739-49,
+90-degree running turns in wild mice) -- a running animal arcs
+through an S-curve, it does not plant, turn in place, and sprint at
+every lobe.
+
+Measured (web Brain, 120 Hz, scale 87, pointer runs a Gerono
+lemniscate half-width 3.2u at constant arc-length speed,
+`measure_fig8.js`): pointer 2 u/s was fine (cat min 1.07, max 1.93).
+Pointer 3.5: cat min 0.19, max 3.31. Pointer 5: cat braked to 0.00
+at each lobe end (centre-crossing speed 0.22), yaw rate pinned at
+the 3.4 rad/s stepTurn cap -- it was entering the planted stepping
+turn twice a lap as the bearing swung off-axis, then sprinting
+4.76 across. Align-exponent tuning (0.65 -> 0) changed nothing;
+the plant was the cause. Fix: stepTurn entry requires pointer
+speed < 2.5 u/s (the existing fast-sweep threshold) unless the cat
+is already still (< 0.6 u/s), so a fast circling pointer around a
+stationary cat keeps the planted turn (close-circle r1.5 w2.5
+regressed without the still exception). After: pointer 3.5 cat min
+1.12, max 3.20, accel max 3.6 (was 12.9); pointer 5 min 0.75,
+centre 1.57, max 4.42; pointer 2 unchanged; settle 0.89-1.19 s.
+Pointer 6.2 (at the cat's own cap) still dips to 0.10 at lobe ends
+-- left as-is, one mechanism per session. Web suites 7/7 PASS,
+false replica 0 wrong at sizes 58/91, square pacing unchanged.
+CI run 72 (`571a735`) success.
+Criterion 16: figure-8 pacing at walk/run pointer speeds must arc
+through the lobes -- no planted stop-turn-sprint twice a lap, while
+a fast pointer circling a stationary cat still gets the planted
+stepping turn.
