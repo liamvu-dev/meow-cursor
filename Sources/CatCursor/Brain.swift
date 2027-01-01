@@ -795,8 +795,13 @@ final class Brain {
         if w > 0 {
             p.headYaw = lerp(p.headYaw, gazeHeadYaw, w)
             p.headPitch = lerp(p.headPitch, gazePitch, w * 0.85)
-            p.lookY += eyeYaw * 0.06 * w
-            p.lookZ += eyePitch * 0.05 * w
+            // Gain scaled x1.75 with head variant C's 175% eyes so the
+            // ring shift stays ~21% of eye radius (was 12% after the
+            // resize); head still does the gaze work, eye clamp +-0.5
+            // rad ~ +-29deg vs real cat oculomotor range ~+-25deg
+            // (Guitton et al. 1984).
+            p.lookY += eyeYaw * 0.105 * w
+            p.lookZ += eyePitch * 0.0875 * w
         }
         p.roll += turnLean
         p.chest.x -= lean * 0.35; p.head.x -= lean * 0.5; p.hip.x += lean * 0.15
