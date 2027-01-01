@@ -76,13 +76,11 @@ jobs:
             # Annotations API surfaces only ~10 lines, so lead with one
             # compressed summary: section pass counts, coat render diag,
             # and the first NG of each kind, then the tail as before.
-            SUM=$( { grep -E "^\[|NG" /tmp/check.log; } | tr '\n' ' ' | cut -c1-900)
-            echo "::error::SUMMARY ${SUM//%/%25}"
-            grep -E "^ *NG" /tmp/check.log | head -n 3 | while IFS= read -r line; do
-              echo "::error::FIRST ${line//%/%25}"
+            tail -n 12 /tmp/check.log | while IFS= read -r line; do
+              echo "::error::TAIL ${line//%/%25}"
             done
-            grep -iE "error|fail|NG" /tmp/check.log | tail -n 6 | while IFS= read -r line; do
-              echo "::error::${line//%/%25}"
+            grep -E "^ *NG|error:" /tmp/check.log | head -n 8 | while IFS= read -r line; do
+              echo "::error::NG ${line//%/%25}"
             done
             exit 1
           }
