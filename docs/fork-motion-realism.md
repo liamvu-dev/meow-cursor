@@ -1167,3 +1167,22 @@ turn), path 4.26 -> 3.40u, settles on the overshoot side facing
 the pointer; 1.2u ahead -> backing 0.12u, settle 1.47 s (faster);
 2.0u ahead unchanged (goal never far behind, small back-up kept).
 Web suites 7/7, 0 FAIL. Not yet verified on a real Mac / CI.
+
+## Tight circling dizzy cliff (2027-01-02 01:50 session)
+
+Measured (web Brain, 120 Hz, scale 87): pointer circling the cat's
+root at 5 rad/s triggered dizzy at 4.9 s for radius 0.6-0.8u but
+never for radius 0.4-0.5u in 12 s -- a cliff at the orbit annulus
+lower bound (0.55u), not a dose effect. Vestibular dose is
+cumulative bearing rotation; the radius bound only guards against
+bearing noise when the pointer sits on the body, and the other
+gates (bearing rate > 3.6 rad/s, tangential speed > 2.2 u/s, four
+same-direction revolutions) already exclude tremor. Lowered the
+annulus bound 0.55 -> 0.42u (Swift + web): root-centred r=0.5u now
+dizzies at 4.9 s like larger radii; r=0.4u at 5 rad/s still does
+not (tangential speed 2.0 u/s is under the speed gate). Slow
+circles (<= 2.5 rad/s) at r=0.5/1.0/1.5u: body turns in planted
+steps, max speed <= 2.12 u/s, gaze mean <= 23.5 deg at r=0.5u and
+<= 3.2 deg at r>=1u, no dizzy. False-trigger replica (40 min
+normal use, sizes 58/91) still 0 wrong; web suites 7/7, 0 FAIL.
+CI run 62 (`4e15387`) success. Not yet verified on a real Mac.

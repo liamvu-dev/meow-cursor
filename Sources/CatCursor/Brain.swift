@@ -410,7 +410,7 @@ final class Brain {
         let rawVel = groundDelta(moved / Double(dt), unit)
         let pSpeed = simd_length(rawVel)
         let radial = abs(simd_dot(rawVel, delta) / radius)
-        let circling = radius > 0.55 && radius < 3.4
+        let circling = radius > 0.42 && radius < 3.4
             && abs(angVel) > 3.6 && pSpeed > 2.2
             && radial < 0.85 * pSpeed + 0.4
         if circling {
