@@ -182,14 +182,16 @@ struct Rig {
         for s in 0..<2 {
             let k: Float = s == 0 ? 1 : -1, e = p.earBack
             // Fork form: a rounded cone, not a triangle. A/B only set the
-            // cone base (centre = midpoint, radius = 0.46*|B-A| in the
+            // cone base (centre = midpoint, radius = 0.50*|B-A| in the
+            // shader; A/B widened 2027-01-01 so ears are fatter, not
+            // taller -- user: width small, ears looked skinny),
             // shader); the tip is shorter and closer to the midline than
             // the old crossed-triangle ear (chibi tip z 0.342 vs 0.380,
             // y 0.115 vs 0.147), so the pair reads matched and cute at
             // 3/4 instead of a tall horn + a buried stub (user screenshot
             // 2026-12-31). Cone volume emerges from the skull all round,
             // so no angle collapses to a stick or a flat flap.
-            let pts = [V3(0.095, 0.060, 0.150), V3(-0.095, 0.170, 0.140), V3(-0.004 - 0.19 * e, 0.096 + 0.04 * e + 0.105 * open, 0.360 - 0.10 * e - 0.10 * max(0, open))]
+            let pts = [V3(0.108, 0.038, 0.150), V3(-0.108, 0.192, 0.140), V3(-0.004 - 0.19 * e, 0.096 + 0.04 * e + 0.105 * open, 0.360 - 0.10 * e - 0.10 * max(0, open))]
             for (j, q) in pts.enumerated() {
                 let root = V3(0, 0.115, 0.145), w = E == 1 ? q : root + (q - root) * E   // 以耳根為中心放大
                 u[46 + s * 3 + j] = V4(headPt(w.x, w.y * k, w.z), 0); tipReach = max(tipReach, simd_length(w) * H)
@@ -198,14 +200,14 @@ struct Rig {
         // Ear bounding-sphere radius (centre = centroid of the 3 ear points,
         // matching earLB), kept in the first ear point's w so Shader/CoatSkin
         // can skip the cone SDF when the ear cannot affect the result.
-        // Covers the whole cone: base disc (centre M, radius 0.46*|B-A|)
-        // and tip sphere (radius 0.033*H*E), plus smin swell 0.03/4.
+        // Covers the whole cone: base disc (centre M, radius 0.50*|B-A|)
+        // and tip sphere (radius 0.042*H*E), plus smin swell 0.03/4.
         for s in 0..<2 {
             func at(_ i: Int) -> V3 { V3(u[i].x, u[i].y, u[i].z) }
             let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3), M = (A + B) * 0.5
             let m = (A + B + T) / 3
-            u[46 + s * 3].w = max(simd_length(M - m) + 0.46 * simd_length(B - A),
-                                  simd_length(T - m) + 0.033 * H * E) + 0.008
+            u[46 + s * 3].w = max(simd_length(M - m) + 0.50 * simd_length(B - A),
+                                  simd_length(T - m) + 0.042 * H * E) + 0.008
         }
         // ---- 給 shader 的體型：頭與眼睛倍率、整隻與頭的外接球（光線行進提早跳過用）、耳朵與脖子倍率 ----
         let far = (Array(26..<34) + [6, 16, 19, 22, 25, 48, 51]).map { simd_length(V3(u[$0].x, u[$0].y, u[$0].z) - V3(0.03, 0, 0.38)) }.max()!
@@ -224,7 +226,7 @@ struct Rig {
 
         let hw = rz * (rpr * (head - c) + c) + lift
         headScreen = Rig.project(hw)
-        earTop = max(screen(48).y, screen(51).y) - headScreen.y + 0.033 * H * E   // cone tip sphere radius
+        earTop = max(screen(48).y, screen(51).y) - headScreen.y + 0.042 * H * E   // cone tip sphere radius
     }
 }
 

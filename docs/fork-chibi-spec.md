@@ -131,14 +131,19 @@ curved tail), the fork form is:
   girth 1.86, leg 0.62, legThick 2.0, tail 1.05, tailThick 1.75
   (leg 0.50 -> 0.62 on 2027-01-01, user asked legs a bit longer;
   still stubby chibi, saved cats keep their own physique).
-- Skull: ellipsoid r 0.198 scale (0.98, 0.86, 1.02), cheeks r 0.112 at
-  (0.048, ±0.090, -0.062), muzzle r 0.040 at (0.130, ±0.018, -0.062);
-  tile skull radius 0.31H.
+- Skull: variant C (user picked 2027-01-01 from A-H sheets): wider
+  ellipsoid r 0.203 scale (0.98, 0.80, 1.0), cheeks r 0.118 at
+  (0.048, ±0.090, -0.062), shorter/smaller muzzle r 0.034 at
+  (0.115, ±0.018, -0.058); tile skull radius 0.31H.
 - Ears: rounded cones (2026-12-31 user direction: cone with rounded
-  tip, shorter/cuter; triangles felt angular). A (0.095, ±0.060, 0.150),
-  B (-0.095, ±0.170, 0.140) set the base (centre (0, ±0.115, 0.145),
-  radius 0.46*|B-A| ≈ 0.100), tip (-0.004, ±0.115, 0.342) at chibi
-  earSpread, tip radius 0.033, all head-local xH. Exact rounded-cone
+  tip, shorter/cuter; triangles felt angular). Widened 2027-01-01
+  (user: width small, ears looked skinny; fatter, not taller):
+  A (0.108, ±0.038, 0.150), B (-0.108, ±0.192, 0.140) set the base
+  (centre (0, ±0.115, 0.145), radius 0.50*|B-A| ≈ 0.133, +32%),
+  tip (-0.004, ±0.115, 0.342) at chibi earSpread, tip radius 0.042,
+  all head-local xH. EARPAD gather margin 0.040 -> 0.052, earTop and
+  bounding sphere use the new tip radius, Brain.room side clearance
+  0.110 -> 0.128. Exact rounded-cone
   SDF in Shader/CoatSkin; no pink inner ear. Replaces the crossed
   triangles (tip z 0.380 / y 0.147 at chibi spread), whose near ear
   buried in the skull at 3/4 while the far ear read as a tall horn
@@ -148,10 +153,13 @@ curved tail), the fork form is:
   screenshot angle 0.100 vs 0.128 units. Ear bounding sphere covers
   base disc + tip sphere; gather margin worst +0.038 over physique
   ranges; earLB verified <= cone SDF on 60k random points.
-- Eyes: yellow oval rings on the tangent plane at (0.118, ±0.118, -0.006),
-  radii (0.028, 0.033) x eye scale, ring half-width 0.0073 x eye scale;
-  readable in profile. No nose, no closed mouth; happy/closed lids,
-  dizzy spiral and open meow mouth remain.
+- Eyes: variant C 175% size placed higher: yellow oval rings on the
+  tangent plane at (0.118, ±0.120, 0.010), base radii (0.049, 0.0578)
+  x eye scale 1.5 = (0.0735, 0.0867), ring half-width 0.0097 x eye
+  scale = 0.0146; readable in profile and at 48 px cursor size.
+  No nose, no closed mouth; happy/closed lids, dizzy spiral and
+  open meow mouth remain. Physique values unchanged, so saved cats
+  keep their proportions; the base head form applies to all.
 - Default cat: plain black template (#17171B, eye #F5B83D) is the starter;
   desktop sticker border thickened (ink 0.6/s, border 2.6/s).
 - Saved cats and .meowcat files are untouched; physique values clamp to

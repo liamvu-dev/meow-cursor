@@ -93,11 +93,12 @@ float dTail(float3 p, U u, thread float& uu) {
     return m;
 }
 float dSkull(float3 q) {
-    // Fork form: round wide skull, full cheeks, short muzzle (blank face)
-    float d = length(q * float3(0.98, 0.86, 1.02) - float3(0, 0, 0.012)) - 0.198;
+    // Fork form variant C (user 2027-01-01): wider skull, fuller
+    // cheeks, shorter/smaller muzzle, blank face.
+    float d = length(q * float3(0.98, 0.80, 1.0) - float3(0, 0, 0.012)) - 0.203;
     float3 m = float3(q.x, abs(q.y), q.z);
-    d = smin(d, length(m - float3(0.048, 0.090, -0.062)) - 0.112, 0.085);
-    d = smin(d, length(m - float3(0.130, 0.018, -0.062)) - 0.040, 0.055);
+    d = smin(d, length(m - float3(0.048, 0.090, -0.062)) - 0.118, 0.085);
+    d = smin(d, length(m - float3(0.115, 0.018, -0.058)) - 0.034, 0.055);
     return d;
 }
 // Lower bounds from the bounding spheres Rig computes (tail centre
@@ -109,17 +110,18 @@ float earLB(float3 p, U u, int i) {
     int o = U_EAR + i * 3;
     return length(p - (u[o].xyz + u[o + 1].xyz + u[o + 2].xyz) / 3.0) - u[o].w;
 }
-constant float EARPAD = 0.040;
+constant float EARPAD = 0.052;
 float dEar(float3 p, U u, int i) {
     // Fork form: a rounded cone (user direction 2026-12-31: cone with a
     // rounded tip, shorter and cuter; triangular ears felt angular).
-    // A/B set the base (centre M, radius 0.46*|B-A|), T is the tip centre
-    // with radius 0.033*H*E, so the silhouette is smooth from every
+    // A/B set the base (centre M, radius 0.50*|B-A|), T is the tip centre
+    // with radius 0.042*H*E (widened 2027-01-01: ears read skinny),
+    // so the silhouette is smooth from every
     // angle and the near ear cannot collapse into the skull at 3/4 the
     // way the crossed triangles did. Exact rounded-cone SDF (iq).
     int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, T = u[o + 2].xyz;
     float3 a = (A + B) * 0.5, ba = T - a;
-    float r1 = 0.46 * length(B - A), r2 = 0.033 * u[U_BODY2].y;
+    float r1 = 0.50 * length(B - A), r2 = 0.042 * u[U_BODY2].y;
     float l2 = dot(ba, ba), rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1.0 / l2;
     float3 pa = p - a; float y = dot(pa, ba), z = y - l2;
     float3 q = pa * l2 - ba * y;
@@ -250,14 +252,17 @@ float3 coat(Tex tx, int part, float2 uv, float lod) {
 }
 
 float3 face(float3 c, float3 q, U u, float px) {
-    // Fork form: plain yellow oval ring eyes on the tangent plane at each
-    // eye centre (readable front, 3/4 and profile), otherwise blank face.
+    // Fork form variant C: plain yellow oval ring eyes at 175% of the
+    // previous size, placed higher, on the tangent plane at each eye
+    // centre (readable front, 3/4 and profile), otherwise blank face.
+    // Base radii (0.049, 0.0578) x eye scale 1.5 = (0.0735, 0.0867);
+    // ring half-width 0.0097 x 1.5 = 0.0146.
     // Happy/closed lids, dizzy spiral and the open meow mouth stay.
     float open = u[U_T].w, happy = u[U_HF].w, mouth = u[U_HL].w, dizzy = u[U_FACE].z;
     float3 ink = float3(0.13, 0.10, 0.10);
     float aa = px * 0.75, es = u[U_BODY].y, ae = aa / es;
     for (int s = -1; s <= 1; s += 2) {
-        float3 cen = float3(0.118, 0.118 * s, -0.006) + float3(0, u[U_FACE].x, u[U_FACE].y) * 0.35;
+        float3 cen = float3(0.118, 0.120 * s, 0.010) + float3(0, u[U_FACE].x, u[U_FACE].y) * 0.35;
         float3 n = normalize(cen);
         float3 t1 = normalize(cross(n, float3(0, 0, 1)));
         float3 t2 = cross(n, t1);
@@ -284,14 +289,14 @@ float3 face(float3 c, float3 q, U u, float px) {
             c = mix(c, ink, (1.0 - smoothstep(-ae, ae, d - 0.003)) * m);
             c = mix(c, iris, (1.0 - smoothstep(-ae, ae, d)) * m);
         } else {
-            float2 er = float2(0.028, 0.033 * open);
+            float2 er = float2(0.049, 0.0578 * open);
             float d = (length(e / er) - 1.0) * min(er.x, er.y);
             if (dizzy > 0.5) {
                 float a = atan2(e.y, e.x), r = length(e);
                 c = mix(c, ink, smoothstep(0.1, 0.5, sin(r * 210.0 - a * s + u[U_VIEW].w * 9.0)) * step(d, 0.0) * vis);
             }
-            c = mix(c, ink, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0103)) * vis);
-            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0073)) * vis);
+            c = mix(c, ink, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0136)) * vis);
+            c = mix(c, iris, (1.0 - smoothstep(-ae, ae, abs(d) - 0.0097)) * vis);
         }
     }
     if (mouth > 0.08) {
@@ -400,7 +405,7 @@ float3 material(float3 p, U u, Tex tx, float px, uint mask) {
             float3 ht = normalize(cross(nr, ab)); if (dot(ht, T - mid) < 0.0) ht = -ht;
             float eu = clamp(dot(p - mid, ht) / dot(T - mid, ht), 0.0, 1.0);
             float ctr = dot(T - mid, ab) * eu;
-            float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.46 * (1.0 - eu) + 0.033 * u[U_BODY2].y);   // cone radius at eu
+            float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.50 * (1.0 - eu) + 0.042 * u[U_BODY2].y);   // cone radius at eu
             float3 ec = coat(tx, 7 + s, float2(eu, clamp(w, -1.0, 1.0)), lod);
             // Fork form: no pink inner ear, ear stays coat colour
             hc = mix(hc, ec, smoothstep(-0.008, 0.004, dh - de));

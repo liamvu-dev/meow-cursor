@@ -37,16 +37,16 @@ struct CoatSkin {
     private func skull(_ p: V3) -> Float {
         // 跟 Shader 的 dSkull 一致（fork form：圓寬頭、滿頰、短嘴）
         let q = toHead(p), m = V3(q.x, abs(q.y), q.z)
-        var d = simd_length(q * V3(0.98, 0.86, 1.02) - V3(0, 0, 0.012)) - 0.198
-        d = Self.smin(d, simd_length(m - V3(0.048, 0.090, -0.062)) - 0.112, 0.085)
-        return Self.smin(d, simd_length(m - V3(0.130, 0.018, -0.062)) - 0.040, 0.055) * big
+        var d = simd_length(q * V3(0.98, 0.80, 1.0) - V3(0, 0, 0.012)) - 0.203
+        d = Self.smin(d, simd_length(m - V3(0.048, 0.090, -0.062)) - 0.118, 0.085)
+        return Self.smin(d, simd_length(m - V3(0.115, 0.018, -0.058)) - 0.034, 0.055) * big
     }
     private func ear(_ p: V3, _ s: Int) -> Float {
         // 跟 Shader 的 dEar 一致（fork form：圓錐耳，底中心 (A+B)/2、
-        // 底半徑 0.46*|B-A|、尖半徑 0.033*H*E，iq rounded cone）
+        // 底半徑 0.50*|B-A|、尖半徑 0.042*H*E，iq rounded cone）
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3)
         let a = (A + B) * 0.5, ba = T - a
-        let r1 = 0.46 * simd_length(B - A), r2 = 0.033 * u[53].y
+        let r1 = 0.50 * simd_length(B - A), r2 = 0.042 * u[53].y
         let l2 = simd_dot(ba, ba), rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1 / l2
         let pa = p - a, y = simd_dot(pa, ba), z = y - l2
         let q = pa * l2 - ba * y
@@ -98,7 +98,7 @@ struct CoatSkin {
         let A = at(46 + s * 3), B = at(47 + s * 3), T = at(48 + s * 3), mid = (A + B) * 0.5
         let ab = simd_normalize(B - A), nr = simd_normalize(simd_cross(B - A, T - A)) * (s == 0 ? 1 : -1)
         var up = simd_normalize(simd_cross(nr, ab)); if simd_dot(up, T - mid) < 0 { up = -up }
-        let high = simd_dot(T - mid, up), e = clamp01(simd_dot(p - mid, up) / high), wide = simd_length(B - A) * 0.46 * (1 - e) + 0.033 * u[53].y   // cone radius at e,跟 Shader 一致
+        let high = simd_dot(T - mid, up), e = clamp01(simd_dot(p - mid, up) / high), wide = simd_length(B - A) * 0.50 * (1 - e) + 0.042 * u[53].y   // cone radius at e,跟 Shader 一致
         let w = (simd_dot(p - mid, ab) - simd_dot(T - mid, ab) * e) / wide
         return (e, w, high, wide)
     }

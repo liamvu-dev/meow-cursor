@@ -850,7 +850,7 @@ final class Brain {
         // click-to-ear screen distance at std physique was 0.015 units
         // (sim_room_ear.py), now 0.087.
         let ear: Float = q.head * (0.145 + (0.215 - 0.10 * max(0, q.earSpread - 1)) * q.ear) - 0.314
-        let side: Float = 0.110 + 0.096 * q.ear + 0.16 * (q.earSpread - 1)
+        let side: Float = 0.128 + 0.096 * q.ear + 0.16 * (q.earSpread - 1) // wider variant-C ears
         return (max(-0.03, 0.52 * neck + 0.25 * (q.head - 1)), max(-0.25, 0.34 * (q.leg - 1) + 0.85 * neck + ear),
                 max(0, q.head * side - 0.206), max(0, ear))
     }
