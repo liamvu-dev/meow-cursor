@@ -1317,8 +1317,15 @@ final class Brain {
     private func clampPawsAnatomical(_ p: inout Pose) {
         guard [.move, .meow, .pawL, .pawR, .drag].contains(mode) else { return }
         let leg = physique.leg
-        let centres = [V3(0.20, 0.07, 0.36 + 0.34 * (leg - 1)),
-                       V3(0.20, -0.07, 0.36 + 0.34 * (leg - 1)),
+        // Front centres mirror Rig's shoulder side offset, which
+        // girth widens (0.070 * (1 + 0.6 * (girth - 1)) = 0.106 at
+        // the chibi girth 1.86): with a fixed 0.07 centre a paw
+        // crossing the body passed this clamp yet rendered 1.32x
+        // IK reach from the real shoulder in repeated clicks
+        // while running (measured 2027-01-01, criterion 12).
+        let frontY = 0.07 * (1 + 0.6 * (physique.girth - 1))
+        let centres = [V3(0.20, frontY, 0.36 + 0.34 * (leg - 1)),
+                       V3(0.20, -frontY, 0.36 + 0.34 * (leg - 1)),
                        V3(-0.25, 0.106, 0.20), V3(-0.25, -0.106, 0.20)]
         let radii: [Float] = [0.36 * leg * 1.08, 0.36 * leg * 1.08,
                               0.38 * leg * 1.02, 0.38 * leg * 1.02]

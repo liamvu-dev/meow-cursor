@@ -926,3 +926,30 @@ shake still purrs, slow circle w 2.5 never dizzy. Suites:
 dizzy/stationary/gaze/circle/roll/web-motion pass; click-drag
 has one pre-existing borderline (clickRepeat segment 1.32x vs
 1.30x bound, dizzy dose 0 in that scenario, unrelated).
+
+## Click-repeat reach fix (2027-01-01 19:27 session)
+
+Research: cat reaching is a two-phase lift-then-thrust movement
+planned in extrinsic (target) space, with elbow flexion scaling the
+lift and shoulder flexion driving the thrust; the paw never extends
+past forelimb length, the body/trunk supplies the rest of the reach
+(kinematic analysis of reaching in the cat, 1995,
+https://www.scilit.com/publications/ef2c2898481f3cc653f4af5d5b091de1).
+So a rendered leg longer than its segments is exactly the wrong
+signal: reach must come from stepping/leaning, not stretching.
+
+Re-test of criterion 12 after leg 0.62 + head variant C
+(`test_click_drag.js`, web Brain): click-ahead 1.22x, click-side
+1.21x, drag-select 1.11x, settled 1.00x, but repeated clicks while
+running FAILed at 1.32x IK reach (threshold 1.30x). Diagnosis: the
+worst frame is a body-crossing left paw (pose y -0.149) that passed
+`clampPawsAnatomical` because its front centre was fixed at
+y +-0.07, while Rig places the real shoulder at
+0.070 * (1 + 0.6 * (girth - 1)) = 0.106 at girth 1.86. Fix (one
+parameter, Swift + web): front clamp centres use that same
+girth-widened offset; girth 1 cats are unchanged. After: repeated
+clicks 1.298x, all other cases unchanged, paw jump <= 0.205
+u/frame, suites motion 9 / stationary 25 / gaze 16 / circle 10 /
+roll 8 / dizzy 17 / click-drag 18 all pass. Margin under 1.30x is
+thin (chest lean moves the shoulder ~0.05u ahead of the clamp
+centre x); watch it if chest lean grows. Mac feel unverified.
