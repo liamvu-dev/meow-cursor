@@ -1281,3 +1281,49 @@ zero travel; mid-run scale changes keep the 6.2 u/s cap and now
 re-settle (3.67 s / 6.73 s for the decrease cases). Web suites
 7/7 0 FAIL, false-trigger replica 0 wrong at sizes 58/91.
 Not yet verified on a real Mac / CI.
+
+## Head-on pass-through / retreat travel limit (2027-01-02 04:50 session)
+
+Research: animals respond avoidantly and directionally to looming
+(accelerated magnification specifying impending collision), cats
+included (Schiff 1965, https://psycnet.apa.org/doi/10.1037/h0093887);
+a real cat sidesteps or turns away from an approaching object, and
+backward walking itself is slow and short-strided (Buford et al.
+1990, see overshoot section). It does not back up indefinitely in a
+straight line ahead of a slowly advancing object.
+
+Measured before (web Brain, 120 Hz, scale 87, `measure_headon.js`):
+cat settled beside a stationary pointer, pointer then moves west
+straight through the cat to -6u. At pointer speed 0.5/1/2 u/s the
+cat backed west at exactly pointer speed for the whole 7.2u,
+facing frozen (yaw travel 5deg, reverse component up to
+-1.41 u/s) -- a moonwalk. Cause: while the pointer is inside body
+clearance (<0.80u) the anchor point follows it every frame, so the
+pointer never exits clearance and the anchor only released above
+2.5 u/s pointer speed (at 4-12 u/s the cat already turned and
+chased, heading west 0.67s after crossing, caps intact).
+
+Fix (Swift + web, one mechanism): retreat travel limit. The anchor
+records where it engaged (`anchorOrigin`); once the pointer has
+travelled >1.0u (ground) from there while the cat is actually
+retreating (speed > 0.05, so a pointer teleport onto the body does
+not count), the anchor releases -- origin kept as a re-entry guard
+so the cat turns and follows forward instead of re-anchoring for
+another backing stretch. Pointer stopping or wiggling within 1.0u
+keeps the designed on-body retreat. Exposed by the new slow-follow
+path: arrival anchor entry took anchorYaw from goalDelta bearing,
+and offset(anchorYaw) could jump the anchored goal ~1.5u (cat
+arriving alongside a 1 u/s pointer facing west settled 2.2u away);
+entry now falls back to the current facing when the candidate
+anchored goal is >1.2u away.
+
+After: 0.5/1/2 u/s backing limited to the first ~1u of pointer
+travel, then the cat turns (heading west 1.25-3.68s after crossing,
+slower pointer = later crossing) and follows forward; max speed
+0.93/1.45/2.67 u/s, settle 0.87-1.13s after the pointer stops,
+final pointer distance 0.59-0.73u at every speed 0.5-12 u/s.
+Web suites 7/7 0 FAIL (gaze on-body initially regressed from the
+teleport-counts-as-travel case, fixed by the speed > 0.05 gate),
+false-trigger replica 0 wrong at sizes 58/91, small-circle and
+scale scenarios unchanged. CI run 67 (`c51129e`) success.
+Not yet verified on a real Mac.

@@ -88,6 +88,7 @@ final class Brain {
     // clock never starting). `settled` = anchored, velocity exactly 0,
     // root/yaw locked; only breathing/blink/idle poses move after that.
     private var anchorPointer: D2?
+    private var anchorOrigin: D2? // pointer pos where anchor engaged (retreat travel limit)
     private var anchorYaw: Float = 0
     private var settled = false
     // Ground-contact turning (user 2026-12-31: circling the cursor
@@ -361,7 +362,7 @@ final class Brain {
                 : 0.35
             playing = nil; meowT = nil; stretching = false; wake()
             if shakeMode == .dizzy { endDizzyToAfter() } else { shakeMode = nil }
-            anchorPointer = nil; settled = false // roll travels, even near
+            anchorPointer = nil; anchorOrigin = nil; settled = false // roll travels, even near
         } else if mode == .roll, rollLeft > 0 {
             let groundSpin = min(15, Float(simd_length(vel)) / 0.27)
             spinVel += (max(6, groundSpin) - spinVel) * ease(dt, 0.10)
@@ -1195,14 +1196,34 @@ final class Brain {
         // backOff changes (lie/sleep shuffle), never from yaw feedback.
         if anchorPointer == nil, press == nil, playing == nil, wakeT < 0,
            mode == .move || mode == .meow {
-            if insideBody, simd_length(pointerVel) < 1.2 {
+            if insideBody, simd_length(pointerVel) < 1.2,
+               anchorOrigin == nil
+                || simd_length(groundDelta(pointer - anchorOrigin!, unit)) < 1.0
+                || simd_length(pointerVel) < 0.2 {
                 // Only a slow/stopped pointer on the body anchors the
                 // retreat; a fast sweep through the body must not lock
                 // the facing while the cat is chasing around it.
+                // Origin guard: after a retreat-travel release the cat
+                // must turn and follow, not re-anchor and back up
+                // another stretch while the pointer keeps pushing
+                // through (web mirror identical).
                 anchorPointer = pointer; anchorYaw = yaw; settled = false
+                anchorOrigin = pointer
             } else if simd_length(pointerVel) < 0.2, dist < 1.2 {
                 anchorPointer = pointer
+                anchorOrigin = pointer
                 anchorYaw = dist > 0.10 ? Float(atan2(goalDelta.y, goalDelta.x)) : yaw
+                // Anchor must not teleport the goal: when the cat
+                // arrives alongside a slow pointer facing west,
+                // goalDelta bearing is ~NW and offset(anchorYaw)
+                // jumped the anchored goal ~1.5u north, so the cat
+                // walked away and settled 2.2u from the pointer
+                // (measured 2027-01-02 head-on 1 u/s, web Brain).
+                // If the candidate anchored goal is far, freeze the
+                // current facing instead -- the anchored goal then
+                // equals the arrival goal.
+                let candDelta = groundDelta(pointer - offset(anchorYaw) * unit - root, unit)
+                if simd_length(candDelta) > 1.2 { anchorYaw = yaw }
                 settled = false
             }
         }
@@ -1215,11 +1236,35 @@ final class Brain {
             let pressFar = press != nil && dist > 0.8
             if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging
                 || simd_length(pointerVel) > 2.5 {
-                anchorPointer = nil; settled = false
+                anchorPointer = nil; anchorOrigin = nil; settled = false
             } else {
                 goal = anchor - offset(anchorYaw) * unit
                 goalDelta = groundDelta(goal - root, unit)
                 dist = simd_length(goalDelta)
+                // Retreat travel limit: the anchor point follows a
+                // pointer inside body clearance, so a pointer pushing
+                // slowly through the cat (<=2.5 u/s) kept the cat
+                // backing straight ahead of it indefinitely (measured
+                // web Brain 2027-01-02 head-on: 7.2u at exactly
+                // pointer speed 0.5-2 u/s, yaw travel 5deg -- a
+                // moonwalk; real backward walking is slow and short,
+                // Buford et al. 1990). Backing is a small adjustment:
+                // once the pointer has travelled >1.0u from where the
+                // anchor engaged, release it (origin kept as a
+                // re-entry guard) so the cat turns and follows
+                // forward. Pointer stopping/wiggling within 1.0u
+                // keeps the retreat. speed > 0.05: a pointer teleport
+                // onto the body jumps the displacement in one frame
+                // while the cat is still settled; that is not retreat
+                // travel (the >2.5 u/s release above clears the
+                // origin for a fresh retreat anchor instead).
+                if insideBody, press == nil, speed > 0.05, let origin = anchorOrigin,
+                   simd_length(groundDelta(pointer - origin, unit)) > 1.0 {
+                    anchorPointer = nil; settled = false
+                    goal = goalBase - offset(yaw) * unit
+                    goalDelta = groundDelta(goal - root, unit)
+                    dist = simd_length(goalDelta)
+                }
                 // Overshoot turn: anchored backing is a small
                 // adjustment; if the goal ended up far behind the
                 // facing (>0.85u, >120deg off-axis) release the
@@ -1236,7 +1281,7 @@ final class Brain {
                 if !insideBody, press == nil, dist > 0.85,
                    simd_dot(goalDelta / dist,
                             D2(Double(cos(yaw)), Double(sin(yaw)))) < -0.5 {
-                    anchorPointer = nil; settled = false
+                    anchorPointer = nil; anchorOrigin = nil; settled = false
                     goal = goalBase - offset(yaw) * unit
                     goalDelta = groundDelta(goal - root, unit)
                     dist = simd_length(goalDelta)
