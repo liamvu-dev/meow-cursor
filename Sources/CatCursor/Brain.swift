@@ -594,9 +594,31 @@ final class Brain {
         }
         if idle < 0.15 { stretching = false; return .move }
         if busyT > 0 { stretching = false; return .load }
-        // Pointer still but cat still travelling: keep moving even
-        // if the rest clock already passed sitAt during the chase.
-        if simd_length(vel) > 0.5 || goalDist > 0.35 { return .move }
+        // A goal shift with no stimulus (size slider: goalDist
+        // jumps 0.30u on 87->174 while sitting, 0.40u while
+        // asleep) is not something the cat perceives. Lying/
+        // sleeping cats stay down until a real stimulus resets
+        // idle (pointer move/click/scroll all wake() above);
+        // before this, goalDist > 0.35 woke the cat into a
+        // stretch/move flip-flop for ~3.4 s (measured
+        // 2027-01-02). Awake cats instead reposition: anchored
+        // (arrival/retreat) adjustments keep moving until
+        // goalDist < 0.06 -- at 0.35 a size increase left the
+        // pointer on the body (0.25u) with the cat sitting
+        // forever, and a size decrease sat 0.075u short, never
+        // settled. Unanchored keeps 0.35: a plain 0.06 threshold
+        // reintroduced false dizzy in the 40-min replica (size
+        // 91, segments 313-318), 0.12 was clean but never
+        // re-settled (final goalDist ~0.07u). This also keeps a
+        // travelling cat in .move even if the rest clock passed
+        // sitAt during the chase.
+        if mode == .lie || mode == .sleep {
+            return rest < sleepAt ? .lie : .sleep
+        }
+        if simd_length(vel) > 0.5
+            || goalDist > (anchorPointer != nil ? 0.06 : 0.35) {
+            return .move
+        }
         // 睡醒後找空檔伸懶腰
         if stretching {
             if mode != .stretch || modeT < 1.4 { return .stretch }

@@ -1254,3 +1254,30 @@ grooms exactly like a still pointer; amp 0.1u sits; amp 0.2u
 sequence intact. Web suites 7/7 0 FAIL, false-trigger replica 0
 wrong at sizes 58/91. CI run 64 (`7da0d1f`) success.
 Not yet verified on a real Mac.
+
+## Size-slider change mid-rest (2027-01-02 04:20 session)
+
+Changing display size is not a stimulus a real cat perceives, so
+it must not wake a sleeping cat, and an awake cat should calmly
+reposition to the new stand-off distance and settle again.
+Measured before (web Brain, 120 Hz, `measure_scale.js`, pointer
+stationary): scale 87->174 while sitting jumped goalDist to
+0.30u -- under the 0.35 keep-moving threshold -- so the cat sat
+forever with the pointer on its body (0.25u), settled=false;
+87->174 while asleep jumped goalDist to 0.40u, over the
+threshold, waking the cat into a stretch/move flip-flop for
+~3.4 s; scale decreases sat 0.075u short of the goal, never
+settled. Fix in pickMode (Swift + web): lie/sleep persist until
+a real stimulus resets idle (pointer move/click/scroll already
+wake() before pickMode), and anchored arrival/retreat
+adjustments keep moving until goalDist < 0.06 (unanchored keeps
+0.35 -- a plain 0.06 threshold reintroduced false dizzy in the
+40-min replica at size 91, segments 313-318; plain 0.12 was
+clean but final goalDist ~0.07u never re-settled). After:
+parked 87->174 retreats at max 0.52 u/s, travel 38 pt,
+re-settles in 0.92 s; 43.5->174 re-settles 1.00 s; decreases
+re-settle 1.07-1.63 s; asleep 87->174 and 87->43.5 stay asleep,
+zero travel; mid-run scale changes keep the 6.2 u/s cap and now
+re-settle (3.67 s / 6.73 s for the decrease cases). Web suites
+7/7 0 FAIL, false-trigger replica 0 wrong at sizes 58/91.
+Not yet verified on a real Mac / CI.
