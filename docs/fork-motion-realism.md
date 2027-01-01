@@ -1186,3 +1186,24 @@ steps, max speed <= 2.12 u/s, gaze mean <= 23.5 deg at r=0.5u and
 <= 3.2 deg at r>=1u, no dizzy. False-trigger replica (40 min
 normal use, sizes 58/91) still 0 wrong; web suites 7/7, 0 FAIL.
 CI run 62 (`4e15387`) success. Not yet verified on a real Mac.
+
+## 90-degree turn at run speed (2027-01-02 02:20 session)
+
+Real quadrupeds lean into a fast turn so ground friction supplies the
+centripetal force, forelimbs steer while hindlimbs keep propulsion,
+and speed dips rather than the heading snapping (speed-dependent
+turning strategies, JoVE computational-modeling study; cat cornering
+lean). Measured (web Brain, 120 Hz, scale 87, `measure_turn90.js`):
+chasing east at the 6.2 u/s cap, pointer flicks 8u north -- heading
+aligns within 10deg of north in 0.63 s, yaw rate peaks at the 4.4
+rad/s run cap (never above), velocity heading rate peaks 3.54 rad/s
+(velocity lags body yaw, arc not V), speed dips 6.2 -> 3.95 u/s at
+0.3 s and recovers to 6.09 by 0.9 s, turn bank peaks 0.137 rad, root
+never passes the pointer's x (east overshoot -0.10u). South flick is
+symmetric in the turn itself (dip 3.96 at 0.3 s, align 0.63 s). From
+walk speed (2.5 u/s) the same flick aligns in 0.59 s with speed
+rising through the turn to 6.05. A tight 3u flick brakes to 0.92 u/s
+and settles diagonally without orbiting. Criteria 1/2/9 hold; no
+parameter tuned. Web suites 7/7, 0 FAIL. CI run 63 (`0c4c581`)
+failed -- diagnosis pending GitHub API rate-limit reset. Not yet
+verified on a real Mac.
