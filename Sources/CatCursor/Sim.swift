@@ -58,10 +58,10 @@ enum Sim {
     // ---- 跑腳本 ----
     static func run(renderer: Renderer, coat: Coat, outDir: String) {
         let brain = Brain(), w = Int(area.width * px), h = Int(area.height * px)
-        brain.physique = coat.physique ?? Physique()
-        let frames = "\(outDir)/\(coat.id)-frames"
+        brain.physique = coat.physique
+        let frames = "\(outDir)/\("black")-frames"
         try? FileManager.default.createDirectory(atPath: frames, withIntermediateDirectories: true)
-        let movie = Movie("\(outDir)/\(coat.id).mp4", w, h)
+        let movie = Movie("\(outDir)/\("black").mp4", w, h)
         let sheet = Preview.context(Int(cell.width) * cols + 130, Int(cell.height) * script.count, CGColor(gray: 0.93, alpha: 1))
         var f = InputFrame(), seen: [Mode: Double] = [:], tick = 0
         f.dt = Float(1 / hz); f.pointer = CGPoint(x: 180, y: 190)
@@ -94,9 +94,9 @@ enum Sim {
             }
         }
         movie?.finish()
-        Preview.write(sheet.makeImage()!, "\(outDir)/\(coat.id)-contact.png")
+        Preview.write(sheet.makeImage()!, "\(outDir)/\("black")-contact.png")
         let missing = Mode.allCases.filter { seen[$0] == nil }.map(\.rawValue)
-        print(coat.id, String(format: "%.0f 秒", Double(tick) / hz), missing.isEmpty ? "\(Mode.allCases.count) 種模式都有觸發" : "沒觸發：\(missing)")
+        print("black", String(format: "%.0f 秒", Double(tick) / hz), missing.isEmpty ? "\(Mode.allCases.count) 種模式都有觸發" : "沒觸發：\(missing)")
     }
 
     /// 畫一格：格線、貓、標記、特效，再疊上點擊點十字與目前模式

@@ -1,3 +1,5 @@
+> Note (2027-01-02): customization, PhotoCoat, .meowcat, collar, and Windows were removed; references below to those are historical. Current scope: FORK.md.
+
 # Fork motion realism: delay, inertia, turning, waking
 
 User direction (2026-12-31): the cat must lag like a real animal. When

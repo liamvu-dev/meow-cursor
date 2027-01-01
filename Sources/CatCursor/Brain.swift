@@ -14,8 +14,8 @@ final class Brain {
     var scale: Float = 58
     var restEnabled = true
     /// 體型：頭或耳朵變大時，貓要站遠一點才不會擋到點擊點
-    var physique = Physique() { didSet { if physique != oldValue { room = Brain.room(physique) } } }
-    private var room = Brain.room(Physique())
+    var physique = Physique.chibi { didSet { if physique != oldValue { room = Brain.room(physique) } } }
+    private var room = Brain.room(Physique.chibi)
 
     // MARK: 手感參數
     private let sitAt = 4.0, groomAt = 9.0, lieAt = 16.0, sleepAt = 25.0 // 坐下要比 lookAway 晚，站著轉回來才坐

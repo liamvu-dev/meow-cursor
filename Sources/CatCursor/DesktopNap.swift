@@ -5,7 +5,7 @@ import QuartzCore
 /// 所以先畫好一輪交給系統重複播，程式就不必一直重畫。滑鼠一動就收掉，回到即時畫的貓。
 final class DesktopNap {
     /// 這些有一項變了，畫好的就不能用
-    struct Key: Equatable { var style: Coat.Style, scale: CGFloat, backing: CGFloat, yaw: Float, side: Float, effects: Bool, space: CGColorSpace? }
+    struct Key: Equatable { scale: CGFloat, backing: CGFloat, yaw: Float, side: Float, effects: Bool, space: CGColorSpace? }
     static let breath = 2 * Double.pi / 1.25, puff = 0.9   // 一輪幾秒，要跟 Anim.sleep、Effects.zzz 一致
     static let puffs = 18
 

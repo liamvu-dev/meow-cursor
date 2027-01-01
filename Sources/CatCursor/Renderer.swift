@@ -7,13 +7,12 @@ final class Renderer {
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
     /// Fork: reused every draw instead of allocating a descriptor per frame.
-    /// Renderer is main-thread only already (the coat cache dict is not locked).
+    /// Renderer is main-thread only already (the main-thread only).
     private let pass = MTLRenderPassDescriptor()
     /// 上一次離屏渲染花的 GPU 時間（測試用）
     private(set) var lastGPUms: Double = 0
     /// Fork: last offscreen command-buffer error, for harness diag on GPU-less CI runners
     private(set) var lastError: String?
-    private var coats: [String: (look: Coat.Look, texture: MTLTexture)] = [:]
 
     init() throws {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else {
@@ -31,31 +30,6 @@ final class Renderer {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
     }
 
-    /// 花紋貼圖只畫一次，顏色或開關的部位變了才重畫；重新載入設定後呼叫 forgetCoats()
-    private func coatTexture(_ c: Coat, _ unitsPerPixel: Float) -> MTLTexture? {
-        // 最大的一層占四分之三的記憶體，貓不夠大時根本取不到（算法跟 Shader 的 material 一樣），就不留
-        let look = c.look, small = log2(unitsPerPixel * 800) - 0.6 >= 1, had = coats[c.id].flatMap { small || $0.texture.width == Coat.texSize ? $0 : nil }
-        if recent.last != c.id { keep(c.id) }
-        if let k = had, k.look == look { return k.texture }
-        // 顏色全變就重做一張，只有幾塊花紋變了就改那幾個部位（畫筆一秒要改很多次）
-        if let k = had {
-            let parts = look.parts(since: k.look)
-            if parts.count < Coat.parts.count, c.repaint(k.texture, parts, device, queue) { coats[c.id] = (look, k.texture); return k.texture }
-        }
-        guard let t = c.texture(device, queue, small: small) else { return coats[c.id]?.texture }
-        coats[c.id] = (look, t); return t
-    }
-    /// 一隻貓的貼圖約 13 到 50 MB，只留最近畫過的幾隻
-    private static let coatLimit = 4
-    private var recent: [String] = []
-    private func keep(_ id: String) {
-        recent.removeAll { $0 == id }; recent.append(id)
-        while recent.count > Renderer.coatLimit { coats[recent.removeFirst()] = nil }
-    }
-    var cachedCoats: Int { coats.count }
-    func textureSize(_ id: String) -> Int { coats[id]?.texture.width ?? 0 }
-    func forgetCoats() { coats.removeAll(); recent.removeAll() }
-
     /// 畫布切成幾像素一格，要跟 Shader 的 TILE 一致
     private static let tile: Float = 20
     private func encode(_ rig: Rig, _ coat: Coat, to tex: MTLTexture, _ cb: MTLCommandBuffer, headroom: Float = 1) {
@@ -65,7 +39,6 @@ final class Renderer {
         let u = rig.uniforms, stride = MemoryLayout<V4>.stride
         e.setVertexBytes(u, length: u.count * stride, index: 0)
         e.setFragmentBytes(u, length: u.count * stride, index: 0)
-        e.setFragmentTexture(coatTexture(coat, u[0].z / headroom), index: 0)
         func tiles(_ v: Float) -> Int { Int((v / Renderer.tile).rounded(.up)) }
         e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: tiles(u[0].x) * tiles(u[0].y))
         e.endEncoding()

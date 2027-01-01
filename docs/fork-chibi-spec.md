@@ -1,3 +1,5 @@
+> Note (2027-01-02): customization, PhotoCoat, .meowcat, collar, and Windows were removed; references below to those are historical. Current scope: FORK.md.
+
 # Chibi redraw spec v1 (fork)
 
 Goal: rounder, big-headed, big-eyed cat with lively cursor motion.

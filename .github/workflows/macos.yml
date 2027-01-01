@@ -13,9 +13,9 @@ on:
     # the queue demand matters more than testing the branch a few seconds
     # earlier. Unmerged branch work can use a PR or workflow_dispatch.
     branches: [main]
-    paths: ["Sources/**", "Package.swift", "scripts/check.sh", "scripts/check/**", "cats/**", ".github/workflows/macos.yml"]
+    paths: ["Sources/**", "Package.swift", "scripts/check.sh", "scripts/check/**", ".github/workflows/macos.yml"]
   pull_request:
-    paths: ["Sources/**", "Package.swift", "scripts/check.sh", "scripts/check/**", "cats/**", ".github/workflows/macos.yml"]
+    paths: ["Sources/**", "Package.swift", "scripts/check.sh", "scripts/check/**", ".github/workflows/macos.yml"]
   workflow_dispatch:
 
 permissions:
@@ -65,8 +65,7 @@ jobs:
           echo "archs: $GOT"
           case " $GOT " in *" arm64 "*) ;; *) echo "missing arm64 slice" >&2; exit 1 ;; esac
           case " $GOT " in *" x86_64 "*) ;; *) echo "missing x86_64 slice" >&2; exit 1 ;; esac
-      # Headless harness (no app window, no mouse; coat check writes only to a
-      # temp dir). Build was green on the first runs (9592618, both branches);
+      # Headless harness (no app window, no mouse). Build was green on the first runs (9592618, both branches);
       # the check step's real outcome was masked by continue-on-error, so
       # dropping it now is what actually proves the harness. check.sh exits
       # nonzero on unknown NGs (known ones pass).
@@ -77,7 +76,7 @@ jobs:
             # Annotations API surfaces only ~10 lines, so lead with one
             # compressed summary: section pass counts, coat render diag,
             # and the first NG of each kind, then the tail as before.
-            SUM=$( { grep -hE "^DIAG" .build/check/coat.txt; grep -E "^\[|沒過" /tmp/check.log; } | tr '\n' ' ' | cut -c1-900)
+            SUM=$( { grep -E "^\[|NG" /tmp/check.log; } | tr '\n' ' ' | cut -c1-900)
             echo "::error::SUMMARY ${SUM//%/%25}"
             grep -E "^ *NG" /tmp/check.log | head -n 3 | while IFS= read -r line; do
               echo "::error::FIRST ${line//%/%25}"

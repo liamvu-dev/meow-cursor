@@ -1,4 +1,0 @@
-/* Finder 與系統設定裡的 app 名稱，要跟 Localizable.strings 的 app.name 一樣 */
-"CFBundleDisplayName" = "Meow Cursor";
-/* .meowcat 檔在 Finder 的種類名稱，鍵是 build.sh 裡的 UTTypeDescription */
-"Meow Cursor Cat" = "ねこファイル";

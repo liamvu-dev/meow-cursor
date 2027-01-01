@@ -30,14 +30,7 @@ using namespace metal;
 #define U_EYER 54
 // 腿的外接球（中心+半徑，Rig 算的），mapD 跳過碰不到的腿用
 #define U_LEGB 55
-// 項圈（Rig 的 Collar）。沒戴的貓只有第一個，而且是 0，後面幾個不能讀
-#define U_COLLAR 59
-#define U_BAND 60
-#define U_BANDN 61
-#define U_BELL 62
-#define U_BELLF 63
-#define U_BANDC 64
-#define U_BELLC 65
+#define U_BASE 59
 #define TAILN 8
 
 typedef constant float4* U;
@@ -132,23 +125,12 @@ float dEar(float3 p, U u, int i) {
     return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
 }
 
-/// 項圈：離頭一樣遠、沿著身體表面鼓起來的一圈。身體多粗它就多大，所以不會浮起來。under 是到墊在下面那一層的距離
-float dBand(float3 p, U u, float under) {
-    float r = u[U_BELLF].w * 0.75;
-    float2 q = float2(under - u[U_BELLF].w, abs(length(p - u[U_BAND].xyz) - u[U_BAND].w) - u[U_BANDN].w) + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
-/// 項圈底下墊的是軀幹和肩膀。手臂離開軀幹就不算，舉手時才不會在手上也套一圈
-float dUnder(float torso, float body) { return max(body, torso - 0.045); }
-float dBell(float3 p, U u) { return u[U_COLLAR].w > 1.5 ? length(p - u[U_BELL].xyz) - u[U_BELL].w : 1e3; }
-
 // ---- 每一格碰得到的部位 ----
 #define M_TORSO 1u
 #define M_LEG 2u
 #define M_TAIL 32u
 #define M_SKULL 64u
 #define M_EAR 128u
-#define M_COLLAR 512u
 #define M_HEAD (M_SKULL | M_EAR | M_EAR << 1)
 constant float FAR = 1e3;
 
@@ -167,7 +149,6 @@ float mapD(float3 p, U u, uint mask) {
         // beat body the 7 capsule distances cannot change the result.
         if (smin(torso, tailLB(p, u), 0.035) < body) body = min(body, smin(torso, dTail(p, u, t), 0.035));
     }
-    if (mask & M_COLLAR) body = min(body, min(dBand(p, u, dUnder(torso, under)), dBell(p, u)));
     if (!(mask & M_HEAD)) return body;
     float hb = length(p - u[U_HEAD].xyz) - u[U_BODY2].x;
     if (hb > body) return body;
@@ -211,11 +192,6 @@ void gather(thread Tile& t, U u, float reach) {
         int o = U_EAR + i * 3; float3 A = u[o].xyz, B = u[o + 1].xyz, P = u[o + 2].xyz, m = (A + B + P) / 3.0;
         t.bone(M_EAR << i, m, m, max(length(A - m), max(length(B - m), length(P - m))) + EARPAD * u[U_BODY2].y + 0.036, reach);
     }
-    if (u[U_COLLAR].w > 0.5) {   // 項圈的形狀要用到軀幹
-        float3 c = u[U_BANDC].xyz, b = u[U_BELL].xyz;
-        t.bone(M_COLLAR | M_TORSO, c, c, u[U_BANDC].w, reach);
-        if (u[U_COLLAR].w > 1.5) t.bone(M_COLLAR | M_TORSO, b, b, u[U_BELL].w, reach);
-    }
 }
 
 struct VOut { float4 pos [[position]]; uint mask [[flat]]; uint ground [[flat]]; float2 range [[flat]]; };
@@ -236,19 +212,6 @@ vertex VOut vmain(uint id [[vertex_id]], uint n [[instance_id]], U u [[buffer(0)
     o.ground = t.mask;
     if (!(o.mask | o.ground)) o.pos = float4(0, 0, 0, 1);   // 什麼都碰不到，整格縮成一點
     return o;
-}
-
-// ---- 花紋：每個部位一張貼圖（Coat.swift 畫的）----
-typedef texture2d_array<float> Tex;
-constexpr sampler smp(coord::normalized, address::repeat, filter::linear, mip_filter::linear);
-float3 coat(Tex tx, int part, float2 uv, float lod) {
-    // 要跟 Coat.canvas 一致
-    float4 r = part == 0 ? float4(-0.1, 1.72, -180, 360) : part == 1 ? float4(-180, 360, -90, 180)
-             : part >= 7 ? float4(0, 1, -1, 2) : part == 6 ? float4(0, 1, -180, 360) : float4(-0.1, 1.2, -180, 360);
-    float2 t = float2((uv.x - r.x) / r.y, (uv.y - r.z) / r.w);
-    if (part != 1) t.x = clamp(t.x, 0.01, 0.99);
-    if (part == 1 || part >= 7) t.y = clamp(t.y, 0.01, 0.99);
-    return tx.sample(smp, float2(t.x, 1.0 - t.y), uint(part), level(lod)).rgb;
 }
 
 float3 face(float3 c, float3 q, U u, float px) {
@@ -310,113 +273,24 @@ float3 face(float3 c, float3 q, U u, float px) {
     return c;
 }
 
-/// 項圈和鈴鐺的顏色蓋上去。dh 是到頭骨表面的距離：fork 的胖臉頰（伸到
-/// 0.247H，超過項圈球面 0.24H）在睡覺/舔毛低頭時會伸進項圈的殼裡，
-/// 不擋的話項圈顏色會塗到臉頰上（sim_collar.py：chibi 睡/舔毛約 6%
-/// 殼在頭骨裡）。dh≈0 的是臉頰表面，不塗；真正的項圈 dh≥0.01 不受影響
-float3 collar(float3 c, float3 p, U u, float px, float torso, uint mask, float dh) {
-    // 光線停在離表面一點點的地方，所以 0.003 以內都算碰到
-    float body = torso, aa = max(px, 0.002), vis = smoothstep(0.002, 0.010, dh);
-    for (uint i = 0; i < 4; i++) if (mask & (M_LEG << i)) { float t; if (smin(torso, legLB(p, u, int(i)), 0.05) < body) body = min(body, smin(torso, dLeg(p, u, i, t), 0.05)); }
-    float band = dBand(p, u, dUnder(torso, body)) - 0.003, bell = dBell(p, u) - 0.003;
-    float3 col = u[U_COLLAR].rgb;
-    // 上下兩邊壓深一點，才看得出是一條有厚度的帶子
-    float h = abs(length(p - u[U_BAND].xyz) - u[U_BAND].w) / u[U_BANDN].w;
-    c = mix(c, col * mix(1.0, 0.62, smoothstep(0.62, 0.95, h)), (1.0 - smoothstep(0.0, aa, band)) * vis);
-    if (bell < aa) {
-        // f 是開口朝的方向，n 是上面
-        float3 q = (p - u[U_BELL].xyz) / u[U_BELL].w, f = u[U_BELLF].xyz, s = normalize(cross(u[U_BANDN].xyz, f)), n = cross(f, s);
-        float up = dot(q, n);
-        float2 e = float2(max(abs(dot(q, s)) - 0.40, 0.0), up + 0.24);
-        float3 gold = u[U_BELLC].rgb; gold = mix(pow(gold, 1.6) * 0.9, gold, smoothstep(-0.7, 0.2, up));   // 下半部深一點
-        gold = mix(gold, float3(0.25, 0.15, 0.10), (1.0 - smoothstep(-aa, aa, (length(e) - 0.16) * u[U_BELL].w)) * step(0.0, dot(q, f)));
-        c = mix(c, gold, (1.0 - smoothstep(0.0, aa, bell)) * vis);
-    }
-    return c;
-}
-
 /// 在圓頭上離骨頭起點多遠：0 是圓頭的邊，1 是最尾端
 float capAt(float3 p, float4 a, float3 b) { return clamp(dot(normalize(a.xyz - p), normalize(b - a.xyz)), 0.0, 1.0); }
 
-float3 material(float3 p, U u, Tex tx, float px, uint mask) {
-    // 貼圖可能少了最大的那一層（Coat.texture），扣掉才會取到同一層
-    float lod = max(0.0, log2(px * 800.0) - 0.6 - log2(1024.0 / float(tx.get_width())));
-    float us = 0, dT = FAR; float3 c = float3(0);
-    if (mask & M_TORSO) {
-    dT = dSpine(p, u, us);
-    // 屁股和胸口的圓頭整塊的 us 都一樣，改用貼圖外側留給畫筆的那一段（Coat.margins），才分得出上下左右
-    if (us <= 0.0) us = -0.015 - 0.07 * capAt(p, u[U_SPINE], u[U_SPINE + 1].xyz);
-    else if (us == 1.0) us = 1.605 - 0.09 * (0.5 + 0.5 * dot(normalize(p - u[U_SPINE + 2].xyz), normalize(u[U_HEAD].xyz - u[U_SPINE + 2].xyz)));
-    // 軀幹：u 沿脊椎（0 臀 1 肩 1.4 後腦），v 繞身體的角度（0 背脊、+90 左側、180 肚子）
-    float3 a = us < 0.5 ? u[U_SPINE].xyz : (us < 1.0 ? u[U_SPINE + 1].xyz : u[U_SPINE + 2].xyz);
-    float3 b = us < 0.5 ? u[U_SPINE + 1].xyz : (us < 1.0 ? u[U_SPINE + 2].xyz : u[U_HEAD].xyz);
-    float3 ax = normalize(b - a + float3(1e-4, 0, 0));
-    float3 up = normalize(cross(ax, float3(0, 1, 0))), lf = cross(up, ax);
-    float3 r = p - a; r -= ax * dot(r, ax);
-    c = coat(tx, 0, float2(us, atan2(dot(r, lf), dot(r, up)) * 180.0 / M_PI_F), lod);
-    }
-
-    float bl = 1e9, bu = 0; int bi = 0;
-    // A leg only matters through bl and the bl < dT + 0.02 branch below
-    // (later uses are min(dT, bl)): legLB >= min(bl, dT + 0.02) means it
-    // can neither lower bl usefully nor flip that branch, so skip it.
-    // (Previously the first masked leg was always computed, bl = 1e9.)
-    for (int i = 0; i < 4; i++) if (mask & (M_LEG << i)) { if (legLB(p, u, i) >= min(bl, dT + 0.02)) continue; float t, d = dLeg(p, u, i, t); if (d < bl) { bl = d; bu = t; bi = i; } }
-    if (bl < dT + 0.02) {
-        int o = U_LEG + bi * 3; bool lower = bu > 0.5;
-        float3 s = u[o + (lower ? 1 : 0)].xyz, k = u[o + (lower ? 2 : 1)].xyz, d = normalize(k - s), q = p - s;
-        q -= d * dot(q, d);
-        float side = (bi % 2 == 0) ? 1.0 : -1.0;
-        // 大腿根和腳掌也是
-        if (bu <= 0.0) bu = -0.015 - 0.07 * capAt(p, u[o], u[o + 1].xyz);
-        else if (bu >= 1.0) bu = 1.015 + 0.07 * (0.5 + 0.5 * dot(normalize(p - u[o + 2].xyz - float3(0.012, 0, -0.002) * u[U_BODY].w), d));
-        else bu = clamp(bu, 0.01, 0.99);
-        float3 lc = coat(tx, 2 + bi, float2(bu, atan2(q.x, q.y * side) * 180.0 / M_PI_F), lod);
-        c = mix(c, lc, smoothstep(-0.006, 0.006, dT - bl));
-    }
-    // Tail colour needs tl < min(dT, bl) + 0.02 and body below takes
-    // min(min(dT, bl), tl): if tailLB already clears that threshold the
-    // true tl does too, so leaving tl = 1e9 changes nothing.
-    float tu = 0, tl = 1e9;
-    if ((mask & M_TAIL) && tailLB(p, u) < min(dT, bl) + 0.02) tl = dTail(p, u, tu);
-    if (tl < min(dT, bl) + 0.02) c = mix(c, coat(tx, 6, float2(tu, 0), lod), smoothstep(-0.006, 0.006, min(dT, bl) - tl));
-
-    if (!(mask & M_HEAD)) return mask & M_COLLAR ? collar(c, p, u, px, dT, mask, FAR) : c;
+float3 material(float3 p, U u, float px, uint mask) {
+    // One fixed black cat: solid base colour everywhere, face drawn on
+    // the head. (The per-part coat texture went with the paint editor.)
+    float3 c = u[U_BASE].rgb;
+    if (!(mask & M_HEAD)) return c;
     float3 q = toHead(p, u);
     float dh = dSkull(q) * u[U_BODY].x;
-    float body = min(min(dT, bl), tl);
-    // An ear only matters via de = min(de0, de1) against body + 0.01,
-    // dh + 0.01 and 0.004 (face), plus picking the nearer ear inside
-    // the de < dh + 0.01 branch. If earLB clears all three thresholds
-    // the true distance does too and FAR behaves identically in every
-    // comparison, so skip the cone distance.
-    float de0 = FAR, de1 = FAR;
-    if (mask & M_EAR) { float lb = earLB(p, u, 0); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de0 = dEar(p, u, 0); }
-    if (mask & (M_EAR << 1)) { float lb = earLB(p, u, 1); if (!(lb > max(body, dh) + 0.01 && lb > 0.004)) de1 = dEar(p, u, 1); }
-    float de = min(de0, de1);
-    if (min(dh, de) < body + 0.01) {
-        float3 dir = normalize(q);
-        float3 hc = coat(tx, 1, float2(atan2(dir.y, dir.x), asin(clamp(dir.z, -1.0, 1.0))) * 180.0 / M_PI_F, lod);
-        if (q.x > -0.05 && de > 0.004) hc = face(hc, q, u, px / u[U_BODY].x);
-        if (de < dh + 0.01) {
-            int s = de0 < de1 ? 0 : 1, o = U_EAR + s * 3;
-            float3 A = u[o].xyz, B = u[o + 1].xyz, T = u[o + 2].xyz, mid = (A + B) * 0.5;
-            float3 ab = normalize(B - A), nr = normalize(cross(B - A, T - A)) * (s == 0 ? 1.0 : -1.0);
-            float3 ht = normalize(cross(nr, ab)); if (dot(ht, T - mid) < 0.0) ht = -ht;
-            float eu = clamp(dot(p - mid, ht) / dot(T - mid, ht), 0.0, 1.0);
-            float ctr = dot(T - mid, ab) * eu;
-            float w = (dot(p - mid, ab) - ctr) / (length(B - A) * 0.50 * (1.0 - eu) + 0.042 * u[U_BODY2].y);   // cone radius at eu
-            float3 ec = coat(tx, 7 + s, float2(eu, clamp(w, -1.0, 1.0)), lod);
-            // Fork form: no pink inner ear, ear stays coat colour
-            hc = mix(hc, ec, smoothstep(-0.008, 0.004, dh - de));
-        }
-        c = mix(c, hc, smoothstep(-0.006, 0.004, body - min(dh, de)));
-    }
-    if (mask & M_COLLAR) c = collar(c, p, u, px, dT, mask, dh);
+    float de = FAR;
+    if (mask & M_EAR) de = min(de, dEar(p, u, 0));
+    if (mask & (M_EAR << 1)) de = min(de, dEar(p, u, 1));
+    if (q.x > -0.05 && de > 0.004 && dh < 0.01) c = face(c, q, u, px / u[U_BODY].x);
     return c;
 }
 
-fragment float4 fmain(VOut in [[stage_in]], U u [[buffer(0)]], Tex tx [[texture(0)]]) {
+fragment float4 fmain(VOut in [[stage_in]], U u [[buffer(0)]]) {
     float2 px = in.pos.xy; float upp = u[U_VIEW].z;
     float sb = u[U_CAM].x, cb = u[U_CAM].y;
     float2 s = float2((px.x - u[U_VIEW].x * 0.5) * upp, -(px.y - u[U_VIEW].y * 0.5) * upp) + u[U_CAM].zw;
@@ -440,7 +314,7 @@ fragment float4 fmain(VOut in [[stage_in]], U u [[buffer(0)]], Tex tx [[texture(
         float3 p = ro + fwd * t; float2 e = float2(1, -1) * 0.0025;
         float3 N = normalize(e.xyy * mapD(p + e.xyy, u, mask) + e.yyx * mapD(p + e.yyx, u, mask) + e.yxy * mapD(p + e.yxy, u, mask) + e.xxx * mapD(p + e.xxx, u, mask));
         float3 L = normalize(X * -0.45 + Y * -0.55 + Z * 0.80);
-        float3 c = material(p, u, tx, upp, mask);
+        float3 c = material(p, u, upp, mask);
         float lum = dot(c, float3(0.3, 0.6, 0.1)), nl = dot(N, L);
         c *= mix(float3(0.80, 0.79, 0.86), float3(1), smoothstep(-0.20, 0.10, nl));
         c += (1.0 - lum) * 0.085 * smoothstep(0.35, 0.95, nl);
@@ -459,7 +333,7 @@ fragment float4 fmain(VOut in [[stage_in]], U u [[buffer(0)]], Tex tx [[texture(
         }
         a = 1.0 - smoothstep(total - upp * 0.5, total + upp * 0.5, m);
         c = mix(inkC, float3(1), smoothstep(ink - upp * 0.5, ink + upp * 0.5, m));
-        if (m < upp) c = mix(material(ro + fwd * tm, u, tx, upp, mask), c, clamp(m / upp, 0.0, 1.0));
+        if (m < upp) c = mix(material(ro + fwd * tm, u, upp, mask), c, clamp(m / upp, 0.0, 1.0));
     }
     float sh = 0;
     if (a < 0.999 && in.ground) {

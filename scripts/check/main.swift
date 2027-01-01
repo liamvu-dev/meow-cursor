@@ -1,20 +1,8 @@
 import AppKit
 import simd
-// 行為檢查，由 scripts/check.sh 編譯執行：<項目> <體型> <大小> --cats <資料夾>
-// 體型：std 標準、chibi fork 預設、max 全部最大、min 全部最小、或單項如 head=max（欄位名見 Physique.swift）
-// 大小：1 單位等於幾 pt，沒寫就是 58
-let which = CommandLine.arguments[2]
-let shape: Physique = {
-    // Fork: the shipped default is Physique.chibi, so it must be checked
-    // directly -- std/max/min never exercised its exact proportions
-    // (leg 0.50, girth 1.86, length 0.64) for cover/touch/edge/slip/ground.
-    if which == "chibi" { return Physique.chibi }
-    var p = Physique()
-    if which == "min" || which == "max" { for f in Physique.fields { p[keyPath: f.path] = which == "min" ? f.range.lowerBound : f.range.upperBound } }
-    else if which != "std" { let k = which.split(separator: "="); let f = Physique.fields.first { $0.id == String(k[0]) }!; p[keyPath: f.path] = k[1] == "min" ? f.range.lowerBound : f.range.upperBound }
-    return p
-}()
-let coat: Coat = { var c = Coat.loadAll()[0]; c.physique = shape; return c }(), r = try! Renderer()
+// Behaviour check, compiled by scripts/check.sh: <item> chibi <size>
+let shape = Physique.chibi
+let coat = Coat.black, r = try! Renderer()
 var fails = 0
 func check(_ ok: Bool, _ s: String) { if !ok { fails += 1 }; print(ok ? "  OK  " : "  NG  ", s) }
 let S = CommandLine.arguments.count > 3 ? Double(CommandLine.arguments[3]) ?? 58 : 58
