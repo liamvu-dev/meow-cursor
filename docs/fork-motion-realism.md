@@ -1135,3 +1135,35 @@ scenario, chase-stop/flick/reversal numbers unchanged, web suites
 1.4u overshoot than back up at walk speed; releasing the anchor
 for a turn when the goal is far behind is a candidate, not done
 here (anchor freeze is what prevents the orbit limit cycle).
+
+## Overshoot turn instead of long back-up (2027-01-02 01:20 session)
+
+Research: backward walking in cats is a real but slow, short-strided
+gait -- studied at 0.3-0.6 m/s with stride ~30% shorter than forward
+walking at the same speed, reversed paw-contact sequence and a
+flexed lumbar spine (Buford et al. 1990, PMID 2230921
+https://pubmed.ncbi.nlm.nih.gov/2230921/); it also needs greater
+excitability than forward locomotion (J Neurosci 2021,
+https://pmc.ncbi.nlm.nih.gov/articles/PMC7842752/). Backing a short
+adjustment is cat-like; backing more than a body length at the
+2.4 u/s walk cap is not.
+
+Measured before (web Brain, 120 Hz, scale 87, pointer jumps ahead
+of a cat at run cap and stays): pointer 0.7u ahead -> backing
+2.10u, peak -2.37 u/s, settle 2.15 s; 1.2u ahead -> backing 1.59u,
+peak -2.29 u/s, settle 1.94 s; 2.0u ahead -> backing 0.81u, peak
+-1.44 u/s, settle 1.68 s.
+
+Fix (Swift + web, one mechanism): while anchored, if the goal is
+>0.85u away and >120 degrees off the facing (align < -0.5) and the
+pointer is not on the body, release the anchor; the existing
+step-turn plants the feet, turns the body, and the cat walks
+forward to the pointer, re-anchoring on arrival. No orbit limit
+cycle appeared: re-anchor requires unanchored goal dist < 1.2u,
+which only happens after the turn/approach.
+
+After: 0.7u ahead -> backing 0u, settle 2.38 s (+0.23 s for the
+turn), path 4.26 -> 3.40u, settles on the overshoot side facing
+the pointer; 1.2u ahead -> backing 0.12u, settle 1.47 s (faster);
+2.0u ahead unchanged (goal never far behind, small back-up kept).
+Web suites 7/7, 0 FAIL. Not yet verified on a real Mac / CI.

@@ -1173,6 +1173,27 @@ final class Brain {
                 goal = anchor - offset(anchorYaw) * unit
                 goalDelta = groundDelta(goal - root, unit)
                 dist = simd_length(goalDelta)
+                // Overshoot turn: anchored backing is a small
+                // adjustment; if the goal ended up far behind the
+                // facing (>0.85u, >120deg off-axis) release the
+                // anchor so the cat step-turns and walks forward
+                // instead of backing >1u at walk cap. Real backward
+                // walking is slow and short-strided (0.3-0.6 m/s
+                // studied, stride ~30% shorter than forward; Buford
+                // et al. 1990, PMID 2230921), so a long back-up at
+                // 2.4 u/s reads wrong. Measured web Brain hard-brake
+                // (pointer 0.7u ahead of a run): backing 2.10u at
+                // -2.37 u/s -> 0u backing, settle 2.15 -> 2.38 s,
+                // path 4.26 -> 3.40u; pointer-on-body retreat
+                // (insideBody) and small adjustments keep backing.
+                if !insideBody, press == nil, dist > 0.85,
+                   simd_dot(goalDelta / dist,
+                            D2(Double(cos(yaw)), Double(sin(yaw)))) < -0.5 {
+                    anchorPointer = nil; settled = false
+                    goal = goalBase - offset(yaw) * unit
+                    goalDelta = groundDelta(goal - root, unit)
+                    dist = simd_length(goalDelta)
+                }
             }
         }
         let anchored = anchorPointer != nil
