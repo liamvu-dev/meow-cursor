@@ -818,3 +818,30 @@ Swift + web: snap <= 0.12 u/s, max decel 14.3 u/s^2, settle
 Front legs do most braking in real quadrupeds (see turning
 section), so a hard final plant is fine -- an instant velocity
 cut is not.
+
+## Wake variants + slow-creep wake (2027-01-01 16:27, criterion 5)
+
+Measured on web Brain (`measure_wake2.js`, scale 87), pointer
+teleports 10 u away: lie first move 0.93 s (lift+stretch 0.85),
+sit/groom 0.26 s (lift 0.18, no stretch -- already upright),
+displacement during lift+stretch exactly 0, walk cap reached
+lie 1.28 / sit 0.58 s, 90% run cap lie 1.87 / sit 1.06 s, max
+speed 6.2 cap. Click during stretch: paw interrupts (pawL at
+0.6 s) but body stays capped, first move still 1.23 s. Real
+pandiculation runs 5-30 s after long rest and follows every rise
+from rest; the fork's compressed staging (sleep > lie > sit)
+keeps the ordering without the wait.
+
+One flaw found: a slowly creeping pointer (0.25 u/s) after sleep
+skipped the wake sequence entirely -- sleep flipped straight to
+move at 0.14 s with no lift/stretch. The trigger required
+per-frame pointer motion > 0.5 pt, which creep (0.18 pt/frame at
+120 Hz) never reaches, and the threshold was frame-rate
+dependent. Noise is already filtered upstream: idle only resets
+once the pointer leaves the 3 pt still radius. Trigger changed
+to any nonzero motion (Swift + web): creep now goes sleep ->
+stretch at 0.44 s -> move at 1.30 s, first steps 1.36 s, catch-up
+peak 0.64 u/s; teleport wakes unchanged; all six web suites pass.
+CI run 43 (`0ff0226`): build + universal slices green, harness
+only the 12 known touch NGs, coat render-checks SKIP on the
+GPU-less runner as designed.

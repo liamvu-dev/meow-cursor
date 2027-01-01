@@ -438,8 +438,12 @@ final class Brain {
             if wakeT > wakeLift + wakeStretch + wakeStand + wakeRamp { wakeT = -1 }
             return
         }
+        // Any real pointer motion wakes, however slow: idle only
+        // resets once the pointer leaves stillRadius, so sub-threshold
+        // jitter never reaches here. A per-frame moved threshold made
+        // slow creep skip lift+stretch entirely (and depended on Hz).
         guard playing == nil, press == nil, idle < 0.15,
-              simd_length(moved) > 0.5 else { return }
+              simd_length(moved) > 0 else { return }
         switch modeBefore {
         case .sleep:
             wakeFrom = .sleep; wakeLift = 0.30; wakeStretch = 0.85; wakeStand = 0.25; wakeRamp = 1.1
