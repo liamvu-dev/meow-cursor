@@ -1240,8 +1240,13 @@ every excursion, so the cat stayed in .move forever -- never
 sit/groom/sleep, renderer never throttles -- for as long as the
 hand rested on the mouse. Fix (Swift + web): a departure from
 stillPoint only counts once the pointer stays away 0.18 s
-continuously (tremor excursions last <= ~0.08 s) or jumps > 24 pt
-at once; a confirmed small move-and-stop still triggers the wake
+continuously (tremor excursions last <= ~0.08 s) or gets > 20 pt
+from the still point (24 pt first; lowered 2027-01-02 03:50 after
+CI run 65: a sleeping cat + pointer moving 200 pt/s confirmed only
+after the 0.1 s wake-lift window, active stayed false. 20 pt is
+above 0.1u tremor peak-to-peak -- jitter numbers unchanged -- and
+confirms a real 200 pt/s move at ~0.08 s, head lift active by
+0.1 s, stretch sequence intact); a confirmed small move-and-stop still triggers the wake
 sequence via moveConfirmed. After: amp 0.05u at 6/10 Hz sits and
 grooms exactly like a still pointer; amp 0.1u sits; amp 0.2u
 (17 pt, a deliberate wiggle) stays alert. Wake from sleep on a

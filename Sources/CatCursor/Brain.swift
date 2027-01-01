@@ -285,14 +285,18 @@ final class Brain {
         // meant jitter >= ~4 pt kept the cat in .move forever (never
         // sit/sleep, renderer never throttles; measured 2027-01-02).
         // A departure only counts once the pointer stays away for
-        // 0.18 s (tremor excursions last <= ~0.08 s) or jumps > 24 pt
-        // at once. moveConfirmed lets a small move-and-stop still
-        // trigger the wake sequence even though `moved` is 0 by the
+        // 0.18 s (tremor excursions last <= ~0.08 s) or gets > 20 pt
+        // from the still point (above the peak-to-peak of 0.1 u
+        // tremor, measured; a real 200 pt/s move confirms in
+        // ~0.08 s, so a sleeping cat still lifts its head promptly
+        // -- CI run 65 NG with the old 24 pt gate, which confirmed
+        // only after the 0.1 s wake-lift window). moveConfirmed
+        // lets a small move-and-stop still trigger the wake sequence even though `moved` is 0 by the
         // time the departure confirms.
         let away = simd_distance(pointer, stillPoint)
         if away > stillRadius {
             awayT += dt
-            if awayT >= 0.18 || away > 24 {
+            if awayT >= 0.18 || away > 20 {
                 if idle >= 0.18 { moveConfirmed = true }
                 stillPoint = pointer; wake(); awayT = 0
             } else { idle += dt; rest += dt }
