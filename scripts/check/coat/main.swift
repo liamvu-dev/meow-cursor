@@ -6,6 +6,13 @@ L10n.choice = .zh   // 下面比對的是中文名稱，不管系統是什麼語
 func ok(_ b: Bool, _ s: String) { print(b ? "OK" : "NG", s) }
 let dir = URL(fileURLWithPath: CommandLine.arguments[3]), base = Coat.loadAll(), lib = CatLibrary(builtIn: base, folder: dir), s = Settings(store: nil), r = try! Renderer()
 func shot(_ c: Coat) -> Data { let g = Rig(pose: Anim.stand(AnimContext()), yaw: -0.9, coat: c, pixels: V2(200, 200), unitsPerPixel: 2.5 / 200, ink: 0.013, border: 0.026, time: 0); return r.image(g, coat: c, size: 200)!.dataProvider!.data! as Data }
+// Fork: GPU-less CI runners return a fully transparent offscreen image
+// (run 36 DIAG: opaque=0/40000), so render-dependent checks cannot run
+// there -- SKIP them instead of reporting false NGs. On a real Mac the
+// probe sees the cat and every check runs as before.
+let probe = [UInt8](shot(CoatTemplates.all.first { $0.id == "calico" }!))
+let renderWorks = stride(from: 3, to: probe.count, by: 4).contains { probe[$0] > 10 }
+func okRender(_ b: Bool, _ s: String) { if renderWorks { ok(b, s) } else { print("SKIP", s, "(offscreen render blank on this machine)") } }
 ok(s.marker == .laser && MarkerStyle.allCases.first == .laser, "點擊標記預設是雷射點")
 ok(Set(CoatTemplates.all.map(\.id)).count == CoatTemplates.all.count, "\(CoatTemplates.all.count) 種基本毛色、id 不重複")
 let t = CoatTemplates.all.first { $0.id == "calico" }!, c = try! lib.add(t, name: "  花花\n ")
@@ -15,7 +22,7 @@ try! lib.rename(c.id, to: "小花"); let again = CatLibrary(builtIn: base, folde
 ok(again[c.id]?.name == "小花" && again.cats.count == base.count + 1 && shot(again[c.id]!) == shot(t), "重新載入後還在、改名有存、畫面相同")
 for k in base + [again[c.id]!] {
     let before = shot(s.dressed(k)); s.coatEdits[k.id] = CoatEdit(colors: ["base": "#88CCFF", "eye": "#FF0000", "main": "不是顏色"], hidden: k.groups)
-    let mid = shot(s.dressed(k)); s.forget(k.id); ok(before != mid && shot(s.dressed(k)) == before && s.dressed(k).colors == k.colors, "\(k.name)：改色後畫面有變，還原後逐點相同")
+    let mid = shot(s.dressed(k)); s.forget(k.id); okRender(before != mid && shot(s.dressed(k)) == before && s.dressed(k).colors == k.colors, "\(k.name)：改色後畫面有變，還原後逐點相同")
 }
 ok(c.groups.count >= 7, "三花可以個別開關的部位：\(c.groups.joined(separator: "、"))"); print("可調顏色：", c.swatches.map(\.title).joined(separator: "、"), "／墨墨：", base[0].swatches.map(\.title).joined(separator: "、"))
 let mem = CatLibrary(builtIn: base, folder: nil), m = try! mem.add(t, name: ""); ok(m.name == t.name, "沒取名字就用毛色名"); try! mem.remove(m.id); try! mem.remove("momo"); ok(mem.cats.count == base.count, "可刪自己新增的，內建的刪不掉")
@@ -32,7 +39,7 @@ for t in CoatTemplates.all {
         let most = zip(now, turn(k)).map { a, b in stride(from: 0, to: a.count, by: 4).filter { i in (0..<3).contains { abs(Int(a[i + $0]) - Int(b[i + $0])) > 24 } }.count }.max()!
         if most < 12 { dead.append("\(g)(\(most))") }
     }
-    ok(dead.isEmpty, "\(t.name)：\(t.groups.count) 個開關都看得出差別" + (dead.isEmpty ? "" : "，除了 " + dead.joined(separator: "、")))
+    okRender(dead.isEmpty, "\(t.name)：\(t.groups.count) 個開關都看得出差別" + (dead.isEmpty ? "" : "，除了 " + dead.joined(separator: "、")))
 }
 // Fork diag: CI annotations cap at 10, so summarise the render itself in
 // one line -- blank/transparent or single-colour shots on the runner would
@@ -42,7 +49,7 @@ do { let b = [UInt8](shot(t)); var opaque = 0, colours = Set<UInt32>()
     var bare = t; bare.hidden = t.groups
     let again = [UInt8](shot(t)), off = [UInt8](shot(bare))
     func diff(_ a: [UInt8]) -> Int { stride(from: 0, to: b.count, by: 4).filter { i in (0..<4).contains { a[i + $0] != b[i + $0] } }.count }
-    print("DIAG calico opaque=\(opaque)/\(b.count / 4) colours=\(colours.count) repeatDiff=\(diff(again)) allHiddenDiff=\(diff(off)) texW=\(r.textureSize(t.id)) cached=\(r.cachedCoats)") }
+    print("DIAG calico opaque=\(opaque)/\(b.count / 4) colours=\(colours.count) repeatDiff=\(diff(again)) allHiddenDiff=\(diff(off)) texW=\(r.textureSize(t.id)) cached=\(r.cachedCoats) device=\(r.device.name) gpuMs=\(r.lastGPUms) err=\(r.lastError ?? "none")") }
 ok(r.cachedCoats <= 4, "畫過 \(CoatTemplates.all.count + base.count + 1) 隻貓之後，貼圖只留 \(r.cachedCoats) 隻")
 
 // 項圈和鈴鐺
@@ -52,7 +59,7 @@ let plain = String(decoding: try! CatFile.data(t), as: UTF8.self), kept = try! C
 ok(bones(Pose(), 0, t).count == 60 && !plain.contains("collar") && !plain.contains("bell"), "沒戴項圈的貓，骨架和檔案都跟以前一樣")
 ok(back.collar == worn.collar && back.bell == true && shot(back) == shot(worn), "戴項圈的貓，匯出再匯入都還在")
 ok((try? CatFile.read(Data(String(decoding: kept, as: UTF8.self).replacingOccurrences(of: "#E2483D", with: "red").utf8), named: "x")) == nil, "項圈的顏色寫錯，不收")
-var bare = worn; bare.bell = nil; ok(shot(t) != shot(bare) && shot(bare) != shot(worn), "項圈、鈴鐺都看得到")
+var bare = worn; bare.bell = nil; okRender(shot(t) != shot(bare) && shot(bare) != shot(worn), "項圈、鈴鐺都看得到")
 // 每種體型、每個動作連著跑：數字正常、鈴鐺不會陷進地裡、也不會忽然跳到別的地方
 var broken = 0, odd = 0, deep: Float = 1, jump: Float = 0, at = "", frames = 0
 for k in 0..<7 {

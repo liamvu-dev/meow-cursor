@@ -11,6 +11,8 @@ final class Renderer {
     private let pass = MTLRenderPassDescriptor()
     /// 上一次離屏渲染花的 GPU 時間（測試用）
     private(set) var lastGPUms: Double = 0
+    /// Fork: last offscreen command-buffer error, for harness diag on GPU-less CI runners
+    private(set) var lastError: String?
     private var coats: [String: (look: Coat.Look, texture: MTLTexture)] = [:]
 
     init() throws {
@@ -83,6 +85,7 @@ final class Renderer {
         guard let tex = device.makeTexture(descriptor: td), let cb = queue.makeCommandBuffer() else { return nil }
         encode(rig, coat, to: tex, cb)
         cb.commit(); cb.waitUntilCompleted()
+        lastError = cb.error.map { "\($0)" }
         lastGPUms = (cb.gpuEndTime - cb.gpuStartTime) * 1000
         var bytes = [UInt8](repeating: 0, count: size * size * 4)
         tex.getBytes(&bytes, bytesPerRow: size * 4, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0)

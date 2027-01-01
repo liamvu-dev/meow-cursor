@@ -646,3 +646,28 @@ Fleeing pointer (4 u/s) after sleep: same wake timeline, cap
 reached at 2.85 s, still 2.25 u behind after 8 s -- the wake
 delay is not skipped to catch up. Swift Brain.swift wake
 constants match the web values exactly. No parameter tuned.
+
+## Flick + 180-degree reversal re-test (2027-01-01 09:27 session)
+
+Research note: sharp direction changes in quadrupeds are not
+constant-speed arcs -- lateral ground-reaction force is limited,
+so the animal sheds speed into the turn and the front of the body
+reorients before the hindquarters (thoracic spine far more
+flexible than lumbar; Higurashi et al., Anatomical Record 2026,
+via New Scientist). The fork's head-lead + brake-into-turn +
+stepping pivot matches that ordering.
+
+Measured on the web Brain (measure_flick_reversal.js, scale 87,
+120 Hz). Flick 12 u from rest: max speed exactly the 6.2 u/s cap,
+accel ramp jerk-limited to the 12 u/s^2 cap, cap reached at
+1.12 s (perception + anticipation + heading alignment from the
+-45 deg rest yaw), settled at 2.98 s, zero overshoot past the
+pointer, root path 11.77 u. The only accel spike above cap is
+the known settle deadband zeroing 0.18 u/s in one frame.
+Reversal at full run (target flips from +60 u to -60 u at
+6.19 u/s): yaw 90 deg at 0.59 s, 180 deg at 1.05 s (criterion
+0.8-1.8 s), max yaw rate 4.6 rad/s (walk-band cap as speed
+sheds), speed profile 6.19 -> 0.74 at 0.4 s -> ~0 during the
+stepping pivot (stepTurn engaged, feet stepping, root still)
+-> back to cap by ~1.9 s, lateral excursion only 0.09 u, no
+sharp V in the root path. No parameter tuned.
