@@ -95,8 +95,8 @@ enum Effects {
 
     // MARK: 喵！對話框：0.2 秒彈出，0.76 秒前淡完（Brain 的喵只有 0.8 秒）
     private static let meowTexts: [Language: CGPath] = Dictionary(uniqueKeysWithValues: Language.allCases.map { l in
-        let size: CGFloat = 100, text = L10n.tables[l]?["meow"] ?? "喵！"
-        let font = (l == .zh ? NSFont(name: "PingFangTC-Semibold", size: size) : nil) ?? .systemFont(ofSize: size, weight: .heavy)
+        let size: CGFloat = 100, text = L10n.tables[l]?["meow"] ?? "Meow!"
+        let font = NSFont.systemFont(ofSize: size, weight: .heavy)
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
         let p = CGMutablePath()
         for run in CTLineGetGlyphRuns(line) as! [CTRun] {
@@ -105,7 +105,7 @@ enum Effects {
             CTRunGetGlyphs(run, CFRange(), &g); CTRunGetPositions(run, CFRange(), &o); CTRunGetStringIndices(run, CFRange(), &at)
             for i in 0..<n {
                 // 全形驚嘆號左右留白太多，往回靠一點
-                let dx = (text as NSString).substring(with: NSRange(location: at[i], length: 1)) == "！" ? -size * (l == .ja ? 0.12 : 0.27) : 0
+                let dx: CGFloat = 0
                 if let q = CTFontCreatePathForGlyph(f, g[i], nil) { p.addPath(q, transform: CGAffineTransform(translationX: o[i].x + dx, y: o[i].y)) }
             }
         }
