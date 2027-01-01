@@ -671,3 +671,29 @@ sheds), speed profile 6.19 -> 0.74 at 0.4 s -> ~0 during the
 stepping pivot (stepTurn engaged, feet stepping, root still)
 -> back to cap by ~1.9 s, lateral excursion only 0.09 u, no
 sharp V in the root path. No parameter tuned.
+
+### Idle turn-back timing re-test (2027-01-01 11:27 session)
+
+Research: in unrestrained cats orienting to a moved target, the
+head starts toward the target first and limb load shifts with
+the head movement; body reorientation follows, it does not snap
+(Yoshimura et al., Zoological Science 27:867-874, 2010). The
+fork's head-lead + capped stepping turn-back matches that
+ordering; the open question was only when it starts.
+
+CI run 38 (afa1660): drag 19/19 at sizes 58 and 91 (vertical
+drag fix confirmed), coat SKIP on the GPU-less runner, 14 NG
+left = touch (known lag trade-off) + react turn-back at
+2.72 s (up-right) / 2.87 s (up) vs the harness window
+2.9-3.6 s. Web replica of the harness geometry
+(measure_react.js) at size 91 gives back 2.73/2.88 s, matching
+CI to ~0.01 s, so this is timing, not a Swift/web divergence:
+lookAway 2.4 s (lowered from 3.0 in the 06:27 fix on the
+estimate the turn takes ~1 s) actually crosses to the viewer
+~0.32 s after lookAway and finishes ~0.65 s after, well before
+sitAt 4.0. One parameter tuned: lookAway 2.4 -> 2.65 s
+(Swift + web). After: back 2.98-3.27 s across up/up-left/
+up-right at sizes 58 and 91 (inside 2.9-3.6), turned
+(sin yaw < -0.7) by 3.30-3.58 s, still standing before sit
+at 4.02 s, max yaw rate 4.6 rad/s. All six web suites pass
+(gaze sampling windows moved past the deliberate turn-back).

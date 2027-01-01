@@ -660,10 +660,12 @@ final class Brain {
     }
 
     /// 停下幾秒後轉回斜前方，看得到臉
-    // 2.4 s (was 3.0): fork yaw caps make the turn back take ~1 s,
-    // so starting at 3.0 the cat sat (sitAt 4.0) before it had
-    // turned; 2.4 leaves the full turn inside the sit window.
-    static let lookAway = 2.4
+    // 2.65 s (upstream 3.0): measured turn-back crosses to the
+    // viewer ~0.32 s after lookAway and finishes ~0.65 s after
+    // (CI run 37/38), so 2.65 still turns fully standing before
+    // sitAt 4.0 while keeping the ~3 s settle the harness and
+    // the idle timeline expect; 2.4 turned back at 2.72 s.
+    static let lookAway = 2.65
     /// Body yaw follows the velocity (or the goal when slow), with a
     /// speed-dependent yaw-rate cap and angular-acceleration cap:
     /// at run speed a 180-degree reversal arcs over ~1 s instead of
