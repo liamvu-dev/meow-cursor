@@ -948,7 +948,12 @@ final class Brain {
         // velocity itself cut 5.9 -> 2.3 u/s in one frame when a
         // flick swept the delayed goal past the cat (measured
         // 2027-01-01), bypassing brake/jerk. Braking to the lower
-        // desired speed is the steering integrator's job.
+        // desired speed is the steering integrator's job. The clamp
+        // also never cuts speed the cat already has when the mode
+        // cap drops under it (shake purr/dizzy cap 0 mid-chase cut
+        // 5.9 -> 0 in one frame, decel ~710 u/s^2; scroll roll cap
+        // 3.8 cut 6.2 -> 3.8; measured 2027-01-01 17:27): it only
+        // stops growth past the cap, brake/jerk shed the excess.
         let hardCap = cap
         cap *= speedCapFactor()
         // Close maneuvering is walking, not sprinting: near the goal
@@ -1050,6 +1055,7 @@ final class Brain {
             let dl = simd_length(da), maxDa = Motion.jerk * h
             if dl > maxDa { da *= maxDa / dl }
             accel += da
+            let sp0 = simd_length(vel)
             vel += accel * h
             if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
                 // Ground friction kills sideways velocity fast: paws
@@ -1060,7 +1066,7 @@ final class Brain {
                 let lat = simd_dot(vel, left) * exp(-h / 0.04)
                 vel = facing * along + left * lat
             }
-            let sp = simd_length(vel), hard = max(hardCap, 0.0001)
+            let sp = simd_length(vel), hard = max(hardCap, sp0)
             if sp > hard { vel *= hard / sp }
             if cap == 0, simd_length(vel) < 0.005 { vel = D2(0, 0); accel = D2(0, 0) }
             root += D2(vel.x * unit, vel.y * unit * Double(Rig.sinB)) * h

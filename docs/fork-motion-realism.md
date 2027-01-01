@@ -845,3 +845,33 @@ peak 0.64 u/s; teleport wakes unchanged; all six web suites pass.
 CI run 43 (`0ff0226`): build + universal slices green, harness
 only the 12 known touch NGs, coat render-checks SKIP on the
 GPU-less runner as designed.
+
+## Scroll-roll + shake entry snap (2027-01-01 17:27, criterion 8)
+
+Measured on web Brain (`measure_roll_shake.js`, scale 87). Entry
+timing matches the design docs (07_motion): gentle shake
+(30 pt, 2.5 Hz) enters purr at 0.96 s, violent shake (90 pt,
+3.5 Hz) enters dizzy at 0.67 s, slow wide sway (80 pt, 1.2 Hz)
+never triggers, tiny fast shake (12 pt, 6 Hz) purrs at 0.42 s.
+One scroll notch near: 0.35 s roll, 0.39 rev; far (goal 10 u):
+1.81 s tumble toward the cursor, spin peak ~14.7 rad/s matched
+to ground travel (ball radius 0.27 u), ground speed decaying
+from chase speed through the 3.8 roll cap. Real social rolling
+(Feldman 1994, Animal Behaviour 47:457-459) is a slow greeting
+flop, not a forward tumble; the fork's scroll roll is play
+tumbling, so the realism bar is inertia, not the social form.
+
+One flaw found: the velocity hard clamp used the *mode* cap, so
+entering a lower-cap mode mid-chase cut speed in one frame --
+shake purr/dizzy (cap 0) triggered while chasing a far shaking
+pointer cut 5.91 -> 0 u/s (decel ~710 u/s^2, brake cap is 16),
+scroll roll (cap 3.8) at full run cut 6.2 -> 3.8 (~288 u/s^2).
+The clamp now only stops growth past the cap
+(`hard = max(hardCap, speedBeforeSubstep)`); brake/jerk shed
+the excess, so max decel is the 16 u/s^2 brake cap and the cat
+skids ~1 u into purr instead of freezing mid-stride. Speed can
+transiently exceed a lower mode cap while decaying from a
+higher one -- that is the inertia criterion 4 asks for. Swift +
+web mirrored; all six web suites pass. CI run 44 (`03a3179`):
+build + universal slices green, harness only the 12 known
+touch NGs, coat render-checks SKIP on the GPU-less runner.
