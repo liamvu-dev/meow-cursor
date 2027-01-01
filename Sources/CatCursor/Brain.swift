@@ -1291,7 +1291,17 @@ final class Brain {
                 // mid-brake after an overshoot) distinguishes that
                 // from a pointer teleported onto a settled cat,
                 // which keeps the old retreat behaviour.
-                if !insideBody || anchorFast, press == nil, dist > 0.85,
+                // Momentum gate: the overshoot turn carries braking
+                // momentum; a cat already still >0.5 s has none, and
+                // releasing then looped anchor -> release -> re-anchor
+                // with yaw oscillating around the pointer bearing,
+                // root planted, never settling (measured web Brain
+                // 2027-01-02 drag-circle r0.8 v2.5: yaw 0.66-2.48 rad
+                // for 5 s+). Keeping the anchor lets it back to the
+                // offset and settle (3.15 s); drag-release numbers
+                // unchanged (back 0.39u at 5.4 u/s).
+                if !insideBody || anchorFast, press == nil,
+                   speed > 0.25 || stillT < 0.5, dist > 0.85,
                    simd_dot(goalDelta / dist,
                             D2(Double(cos(yaw)), Double(sin(yaw)))) < -0.5 {
                     anchorPointer = nil; anchorOrigin = nil; settled = false

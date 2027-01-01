@@ -186,6 +186,14 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
     Pointer placed ON the cat's body: the cat picks ONE retreat
     direction (facing at entry, held with hysteresis), backs away at
     walk speed to the designed stopping offset, then settles.
+    Drag-circle release (2027-01-02): letting go after dragging a
+    tight circle (r0.8, 2.5 u/s) can brake the cat to a stop with the
+    pointer inside body clearance and the goal behind the facing; the
+    overshoot-turn anchor release is momentum-gated (still >0.5 s
+    keeps the anchor) or it loops anchor/release/re-anchor with yaw
+    oscillating around the pointer bearing and never settles
+    (measured yaw 0.66-2.48 rad for 5 s+; gated: settles 3.15 s,
+    drag-release backing unchanged 0.39 u at 5.4 u/s).
 
 ## Stationary-pointer fix (2026-12-31, user report)
 
