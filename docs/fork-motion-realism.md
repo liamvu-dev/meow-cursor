@@ -1079,3 +1079,22 @@ friction-limited and shares one force budget with braking. Fix
 aMax*h after steering + friction. After: reversal/warp-storm max
 |accel| exactly 16.0, flick max 14.3 (accel cap), endpoints and
 circle lateral velocity (r=6 mean 0.077 u/s) unchanged.
+
+## Scroll/volume wake queue (2027-01-01 23:50 session)
+
+Same class as the click wake fix (`f16d27f`), one stimulus over:
+scroll and volume changes carry no pointer motion and no press, so
+`updateWakeTrigger` never fired for them. Measured on the web Brain
+(`measure_wake_scroll.js`, scale 87, 120 Hz, pointer still): from
+deep sleep a scroll entered roll at 0.00 s and a volume change
+entered meow at 0.00 s, with the stretch playing afterwards --
+action first, pandiculation after, the reverse of a real wake.
+With the pointer far, the queued roll instead decayed during
+lift+stretch and never played.
+
+Fix (Swift + web): scroll/volume count as wake stimuli, and the
+roll/meow timers are held while lift+stretch are pending so the
+queued action plays once standing, speed still under the wake
+ramp. After: sleep -> scroll rolls at 1.16 s, sleep -> volume
+meows at 1.16 s, first move 1.23-1.25 s, max speed 6.2 u/s;
+click-wake measurements unchanged; web suite PASS, 0 FAIL.

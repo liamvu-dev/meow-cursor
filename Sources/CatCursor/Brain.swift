@@ -204,7 +204,7 @@ final class Brain {
         updateShake(moved, dt, unit)
         if f.volumeChanged, press == nil { wake(); if (meowT ?? 1) > 0.4 { meowT = 0; if mode == .meow { restart(0.08) } } }
         updatePlay(dt)
-        updateWakeTrigger(modeBefore, moved, dt)
+        updateWakeTrigger(modeBefore, moved, stimulus: f.scroll != 0 || f.volumeChanged, dt)
 
         // ---- 選模式，換了就記下差值 ----
         let next = pickMode()
@@ -318,7 +318,9 @@ final class Brain {
     }
 
     private func updateScroll(_ scroll: Float, raw: Float, dt: Float) {
-        rollLeft = max(0, rollLeft - raw)
+        // A scroll queued behind wake lift+stretch must not decay
+        // away while waiting to play (measured 2027-01-01).
+        if !wakeStretchPending { rollLeft = max(0, rollLeft - raw) }
         if scroll.isFinite, scroll != 0, press == nil {
             // 滾一格也要看得出在轉，滾很快也不能轉到看不清
             let scrollRate: Float = abs(scroll) / max(raw, Float(1) / 120)
@@ -527,7 +529,7 @@ final class Brain {
     }
 
     private func updatePlay(_ dt: Float) {
-        if let t = meowT { meowT = t + dt > 0.8 ? nil : t + dt }
+        if let t = meowT, !wakeStretchPending { meowT = t + dt > 0.8 ? nil : t + dt }
         guard let m = playing else { return }
         playT += dt
         if playT < 0.6 { playPoint = pointer } // 剛按完面板按鈕手會晃，先不算
@@ -634,7 +636,11 @@ final class Brain {
     /// (pandiculation), stand/settle, then a walk->run speed ramp.
     /// Sitting/grooming cats get a shorter version. A click can still
     /// interrupt with a paw, but body speed stays capped by the ramp.
-    private func updateWakeTrigger(_ modeBefore: Mode, _ moved: D2, _ dt: Float) {
+    private var wakeStretchPending: Bool {
+        wakeT >= 0 && wakeStretch > 0 && wakeT < wakeLift + wakeStretch
+    }
+
+    private func updateWakeTrigger(_ modeBefore: Mode, _ moved: D2, stimulus: Bool, _ dt: Float) {
         if wakeT >= 0 {
             wakeT += Double(dt)
             if wakeT > wakeLift + wakeStretch + wakeStand + wakeRamp { wakeT = -1 }
@@ -646,8 +652,12 @@ final class Brain {
         // slow creep skip lift+stretch entirely (and depended on Hz).
         // A click also wakes (press held), even with no pointer
         // motion; pickMode queues the paw behind lift+stretch.
+        // Scroll/volume wake the same way: without this they fired
+        // roll/meow instantly from deep sleep, stretch after
+        // (measured 2027-01-01), and the queued roll/meow timers
+        // are held so the action plays once standing.
         guard playing == nil, idle < 0.15,
-              simd_length(moved) > 0 || press != nil else { return }
+              simd_length(moved) > 0 || press != nil || stimulus else { return }
         switch modeBefore {
         case .sleep:
             wakeFrom = .sleep; wakeLift = 0.30; wakeStretch = 0.85; wakeStand = 0.25; wakeRamp = 1.1
