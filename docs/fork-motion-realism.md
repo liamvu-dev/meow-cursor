@@ -228,6 +228,27 @@ worst 7.6% (down-screen slow, hind legs), circle slip unchanged.
 Lowering the anchor entry/release pointer-speed thresholds instead
 broke the on-body settled-head test, so the anchor itself is intact.
 
+Slow-retreat stance slip fix (2027-01-01 21:50): pointer creeping
+onto the body at 0.2-1.0 u/s then stopping measured clean (retreat
+0.80 u facing the pointer, yaw deviation <=5 deg, settled 0.45-0.85 s
+after the pointer stops, root drift exactly 0), but a pointer that
+keeps creeping through the cat at 0.2 u/s made the cat back away
+with stance paws sliding at 84% of ground speed (0.5/1.0 u/s backing
+was 2.1-2.2%). Cause: sustained speed 0.2 u/s never trips the moving
+latch (>0.32) and the moving ramp smooth(0.08, 0.4, speed) held
+moving at 0.32, so the ground-paw anchor weight
+smooth(0.25, 0.85, moving) was ~0.03 -- paws planted in pose space
+only, dragged by the root. Real cats keep duty factor ~0.60-0.64 in
+regular walking (fore 0.64, hind 0.60; J Neurophysiol 2014,
+https://pmc.ncbi.nlm.nih.gov/articles/PMC4137248/) and a planted paw
+does not slide however slow the walk. Fix (Swift + web): moving ramp
+smooth(0.05, 0.25, speed), full walk pose by 0.25 u/s; start/stop
+softness still comes from the moving ease (tau 0.09) and latch
+hysteresis. After: backing slip 1.8% at 0.2 u/s, 2.1% at 0.5, 2.2% at
+1.0; creep-onto-body settle unchanged; stationary/circle/gaze/roll
+suites ALL PASS, motion/click-drag/dizzy no FAIL. Script:
+`~/workspace/cat-cursor/motion-realism/measure_onbody_creep.js`.
+
 ## Gaze/head tracking (2026-12-31, user requirement)
 
 Eyes and head always face the cursor while the mouse moves, even

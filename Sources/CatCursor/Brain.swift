@@ -1558,7 +1558,14 @@ final class Brain {
         else if stepTurn { movingLatch = true }
         else if movingLatch { if speed < 0.12, abs(yawVel) < 0.5 { movingLatch = false } }
         else if speed > 0.32 || abs(yawVel) > 0.9 { movingLatch = true }
-        let movingTarget: Float = stepTurn ? 1 : movingLatch ? 1 : smooth(0.08, 0.4, speed)
+        // Ramp reaches full walk pose by 0.25 u/s (was 0.4): a slow
+        // sustained retreat at 0.2 u/s sat at moving 0.32, so the
+        // ground-paw anchor weight smooth(0.25, 0.85, moving) was
+        // ~0.03 and stance paws slid with the root (84% slip,
+        // measured 2027-01-01). A cat translating steadily is
+        // walking, however slowly; start/stop softness comes from
+        // the ease below and the latch hysteresis.
+        let movingTarget: Float = stepTurn ? 1 : movingLatch ? 1 : smooth(0.05, 0.25, speed)
         moving += (movingTarget - moving) * ease(dt, settled ? 0.05 : 0.09)
         if settled, moving < 0.01 { moving = 0; gaitSpeed = 0 }
         if gaitSpeed < 0.01 { gaitSpeed = 0; if moving < 0.005 { moving = 0 } }
