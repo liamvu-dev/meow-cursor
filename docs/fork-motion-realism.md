@@ -1371,3 +1371,35 @@ anchor weight smooth(0.15, 0.6, moving). After: slip direction
 0 FAIL. Drag-circle grip-slip backlog re-checked: tightening
 grip thresholds did not improve paw-ball at v5 (cat cannot catch
 the circle within yaw/accel caps), left as backlog.
+
+## Square pacing / corner glide (2027-01-02)
+
+Research: quadruped turning strategy is speed-dependent -- body
+bending for sharp low-speed turns, lateral force at medium speed,
+lateral limb shifting at higher speed, and animals adjust speed to
+the strategy (Molkov et al. 2026, Front. Bioeng. Biotechnol.
+14:1787167). A follower keeping pace with a steady-speed target
+sheds some speed into a corner and re-accelerates out; it does not
+stop at every corner and sprint the straights.
+
+Measured (web Brain, 120 Hz, scale 87, pointer runs a 6u square,
+`measure_square.js`): before, pointer at a steady 2 u/s made the
+cat brake to 0.09 u/s at corners (goal offset rotates with yaw, so
+at corner entry the goal swings past the cat, goalDist collapses
+and desired = dist/arriveTau collapses with it) then sprint
+4.41 u/s down the next straight -- burst-stop-burst. Pointer 3:
+corner min 1.17, max 4.02. Pointer 5: corner min 2.18, max 6.06.
+Raising pointer-velocity feedforward (0.45 -> 0.65/0.8/1.0) made
+it worse (corner overshoot, min ~0). Fix: arrive tau grows while
+the pointer itself is moving, 0.42 + 0.16*smooth(0.5, 2.5,
+pointerSpeed) (Swift + web); a stopped pointer keeps the base tau
+so settle stays crisp. After: pointer 2 corner min 0.67, max
+3.59; pointer 3 corner min 1.25, max 3.47; pointer 5 max 5.43;
+pointer 6.2 max 6.07, corner min 2.07. Yaw rate <= 3.83 rad/s,
+lateral velocity mean <= 0.21 u/s, settle after pointer stop
+0.98-1.12 s (was 0.88-1.03). Web suites 7/7 0 FAIL, false
+replica 0 wrong at sizes 58/91, drag-release baseline unchanged
+(backing 0.39u at 5.4 u/s). CI run 71 (`9622cba`) success.
+Criterion 15: steady-speed square pacing must not stop-and-sprint
+-- corner min speed stays a substantial fraction of pointer speed
+and straight-line max stays near it at walk pace.

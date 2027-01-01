@@ -1460,9 +1460,20 @@ final class Brain {
             // body closes to swat range, instead of braking on
             // dist/arriveTau mid-air (CI touch NG: paw stopped
             // 24-79pt short of a 1-frame click).
+            // Arrive tau grows while the pointer itself is moving:
+            // a steady-speed pointer turning corners (square
+            // pacing, measured 2027-01-02) swings the goal past
+            // the cat, dist collapses and dist/tau brakes the cat
+            // to ~0.1 u/s at a 2 u/s corner, then it sprints
+            // 4.4 u/s to catch up -- a burst-stop-burst no real
+            // follower does. A longer tau while the pointer moves
+            // glides through corners; a stopped pointer keeps the
+            // crisp base tau settle.
+            let arriveTau = Motion.arriveTau
+                + 0.16 * smoothD(0.5, 2.5, simd_length(pointerVel))
             let arrive = (mode == .pawL || mode == .pawR) && dist > 0.30 && dist < 1.20
                 ? cap
-                : min(cap, dist / Motion.arriveTau)
+                : min(cap, dist / arriveTau)
             if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll || mode == .dizzy) && !anchored {
                 // Nonholonomic drive (anchored arrival/retreat is a
                 // small sidestep/back-up adjustment with frozen
