@@ -1079,7 +1079,12 @@ final class Brain {
             // off travel at 0.2-0.5 u/s, gait cadence 0.96 vs
             // 1.36 Hz expected, stance paws sliding sideways;
             // after: 6.9deg, cadence 1.35 Hz, duty ~0.64).
-            if speed > 0.15 {
+            // Pointer must still be moving: on arrival braking the
+            // velocity swings back toward the anchor goal and crab
+            // steer spun the body to -38deg 1.0s after an up-right
+            // stop at scale 91, long before lookAway (CI run 68/69
+            // react NG; web Brain yaw 79deg held after the gate).
+            if speed > 0.15, simd_length(pointerVel) > 0.15 {
                 let velBearing = Float(atan2(vel.y, vel.x))
                 let crab = abs(wrapPi(velBearing - yaw))
                 if crab > 0.12, crab < 1.2 { target = velBearing }
@@ -1199,7 +1204,7 @@ final class Brain {
            mode == .move || mode == .meow {
             if insideBody, simd_length(pointerVel) < 1.2,
                anchorOrigin == nil
-                || simd_length(groundDelta(pointer - anchorOrigin!, unit)) < 1.0
+                || simd_length(groundDelta(pointer - anchorOrigin!, unit)) < 0.55
                 || simd_length(pointerVel) < 0.2 {
                 // Only a slow/stopped pointer on the body anchors the
                 // retreat; a fast sweep through the body must not lock
@@ -1250,17 +1255,23 @@ final class Brain {
                 // pointer speed 0.5-2 u/s, yaw travel 5deg -- a
                 // moonwalk; real backward walking is slow and short,
                 // Buford et al. 1990). Backing is a small adjustment:
-                // once the pointer has travelled >1.0u from where the
-                // anchor engaged, release it (origin kept as a
-                // re-entry guard) so the cat turns and follows
-                // forward. Pointer stopping/wiggling within 1.0u
+                // once the pointer has travelled >0.55u from where
+                // the anchor engaged, release it (origin kept as a
+                // re-entry guard at the same 0.55u, else it re-anchors
+                // and backs another stretch) so the cat turns and
+                // follows forward. 0.55 not 1.0: at 1.0 the turn +
+                // close shuffle after release slipped stance paws
+                // 17.5% on a slow up-screen pointer (CI run 68/69
+                // slip NG, 43pt/s direction 90); 0.55 turns earlier
+                // and head-on 0.5-2 u/s still turns and follows.
+                // Pointer stopping/wiggling within 0.55u
                 // keeps the retreat. speed > 0.05: a pointer teleport
                 // onto the body jumps the displacement in one frame
                 // while the cat is still settled; that is not retreat
                 // travel (the >2.5 u/s release above clears the
                 // origin for a fresh retreat anchor instead).
                 if insideBody, press == nil, speed > 0.05, let origin = anchorOrigin,
-                   simd_length(groundDelta(pointer - origin, unit)) > 1.0 {
+                   simd_length(groundDelta(pointer - origin, unit)) > 0.55 {
                     anchorPointer = nil; settled = false
                     goal = goalBase - offset(yaw) * unit
                     goalDelta = groundDelta(goal - root, unit)
@@ -1602,7 +1613,11 @@ final class Brain {
             }
         }
         guard active else { reseed(); return }
-        let weight = smooth(0.25, 0.85, moving)
+        // Anchor weight reaches full at lower `moving`: close
+        // shuffle after a retreat release runs at low moving and
+        // partial weight let stance paws skate (slip 12.3% ->
+        // 7.2% on the 43pt/s up-screen case, web Brain).
+        let weight = smooth(0.15, 0.6, moving)
         guard weight > 0.001 else { reseed(); return }
         // Must match Anim.walk/run paw offsets + stance fractions.
         let walkOff: [Float] = [0.27, 0.76, 0, 0.51]

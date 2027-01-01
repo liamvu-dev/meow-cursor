@@ -1342,3 +1342,32 @@ teleport-counts-as-travel case, fixed by the speed > 0.05 gate),
 false-trigger replica 0 wrong at sizes 58/91, small-circle and
 scale scenarios unchanged. CI run 67 (`c51129e`) success.
 Not yet verified on a real Mac.
+
+## CI run 68/69 regression fix (2027-01-02)
+
+Annotations (GitHub API, after rate-limit cleared): runs 68
+(`d6a1cfa`) and 69 (`ad5445b`) both failed Behavior check with the
+same two new NGs vs run 67 success, plus the known touch NGs:
+react up-right turned back after 1.00 s (window 2.9-3.6 s) and
+slip 16% at 43 pt/s direction 90 (limit 10%).
+
+React cause: crab steer (anchored body steers onto velocity
+bearing) also fired during arrival braking after the pointer had
+stopped -- velocity swings back toward the anchor goal, spinning
+the body to -38deg at 1.0 s, then back to the anchor facing.
+Fix: crab steer only while the pointer is still moving
+(pointerVel > 0.15 u/s); web replica scale 91 holds yaw 79deg
+until lookAway.
+
+Slip cause: retreat travel limit 1.0u released late on a slow
+up-screen pointer (43 pt/s = 1.04 u/s ground), and the turn +
+close shuffle after release ran at low `moving`, where the
+ground-paw anchor weight smooth(0.25, 0.85, moving) was partial,
+so stance paws skated (17.5% web replica). Fix: retreat limit
+and re-entry guard 1.0 -> 0.55u (turn earlier; head-on 0.5/1/2
+u/s still turns and follows, maxReverse -0.67/-0.53/-0.55) and
+anchor weight smooth(0.15, 0.6, moving). After: slip direction
+90 worst 7.2%, all directions <= 7.6% at size 91; web suites 7/7
+0 FAIL. Drag-circle grip-slip backlog re-checked: tightening
+grip thresholds did not improve paw-ball at v5 (cat cannot catch
+the circle within yaw/accel caps), left as backlog.
