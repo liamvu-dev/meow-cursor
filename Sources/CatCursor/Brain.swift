@@ -1268,8 +1268,16 @@ final class Brain {
                 + max(0, radial) * Motion.arriveTau
             cap = min(cap, lerpD(Motion.maxWalk, Motion.maxRun, smoothD(0.8, 2.2, effDist)))
         }
-        // Retreat from a pointer on the body is a walk, never a sprint.
-        if anchored, insideBody { cap = min(cap, Motion.maxWalk) }
+        // Anchored motion is an adjustment, never a sprint: arrival
+        // creep and pointer-on-body retreat both walk. Capping only
+        // the inside-body case let an overshoot past a stopped
+        // pointer sprint BACKWARD facing the old heading (desired is
+        // direct while anchored, cap scaled with distance): web
+        // Brain measured -3.84 u/s facing east for ~1 s after a
+        // hard brake 0.7u ahead of a run (2027-01-02); walk cap
+        // bounds the back-up to -2.36 u/s, chase-stop/flick/
+        // reversal numbers unchanged.
+        if anchored { cap = min(cap, Motion.maxWalk) }
 
         // Arrival deadband: close enough + slow enough = planted.
         // Velocity is zeroed exactly, root/yaw lock, legs stop. The

@@ -1109,3 +1109,29 @@ queued action plays once standing, speed still under the wake
 ramp. After: sleep -> scroll rolls at 1.16 s, sleep -> volume
 meows at 1.16 s, first move 1.23-1.25 s, max speed 6.2 u/s;
 click-wake measurements unchanged; web suite PASS, 0 FAIL.
+
+## Hard brake / overshoot back-up (2027-01-02)
+
+Re-measured after the ground-force budget (`e21b0ce`) and the
+macOS-only cleanup (`6077a33`), web Brain at 120 Hz, scale 87:
+flick 12u max speed 6.2 u/s, settle 3.05 s, no overshoot past the
+pointer; 180-degree reversal at run: yaw 90 in 0.57 s, 180 in
+1.03 s, max yaw rate 4.6 rad/s, lateral excursion 0.1u, brakes to
+a planted step-turn instead of a sharp V; chase-stop from 6.2 u/s
+settles 1.11 s after the pointer stops, max decel 14.8 u/s^2,
+zero overshoot/orbit. All within criteria 1-4.
+
+New scenario: pointer jumps to 0.7u ahead of a cat at run cap and
+stays (hard brake). The cat overshoots 1.47u past the pointer --
+braking distance from 6.2 u/s plus perception delay, physically
+honest -- but then sprinted BACKWARD at -3.84 u/s facing east for
+~1 s: while anchored, desired velocity is direct (no nonholonomic
+drive) and the speed cap scaled with distance, with the walk cap
+applied only when the pointer was inside the body. Anchored motion
+is an adjustment, so the walk cap now applies to all anchored
+motion: back-up peak -2.36 u/s, settle 1.88 -> 2.15 s in this
+scenario, chase-stop/flick/reversal numbers unchanged, web suites
+7/7 with 0 FAIL. A real cat would more likely turn around after a
+1.4u overshoot than back up at walk speed; releasing the anchor
+for a turn when the goal is far behind is a candidate, not done
+here (anchor freeze is what prevents the orbit limit cycle).
