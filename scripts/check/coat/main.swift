@@ -39,7 +39,10 @@ for t in CoatTemplates.all {
 // explain every toggle reading 0 diff at once.
 do { let b = [UInt8](shot(t)); var opaque = 0, colours = Set<UInt32>()
     for i in stride(from: 0, to: b.count, by: 4) { if b[i + 3] > 10 { opaque += 1 }; colours.insert(UInt32(b[i]) << 16 | UInt32(b[i + 1]) << 8 | UInt32(b[i + 2])) }
-    print("DIAG calico shot opaque=\(opaque)/\(b.count / 4) colours=\(colours.count) cachedCoats=\(r.cachedCoats)") }
+    var bare = t; bare.hidden = t.groups
+    let again = [UInt8](shot(t)), off = [UInt8](shot(bare))
+    func diff(_ a: [UInt8]) -> Int { stride(from: 0, to: b.count, by: 4).filter { i in (0..<4).contains { a[i + $0] != b[i + $0] } }.count }
+    print("DIAG calico opaque=\(opaque)/\(b.count / 4) colours=\(colours.count) repeatDiff=\(diff(again)) allHiddenDiff=\(diff(off)) texW=\(r.textureSize(t.id)) cached=\(r.cachedCoats)") }
 ok(r.cachedCoats <= 4, "畫過 \(CoatTemplates.all.count + base.count + 1) 隻貓之後，貼圖只留 \(r.cachedCoats) 隻")
 
 // 項圈和鈴鐺

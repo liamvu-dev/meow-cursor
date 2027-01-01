@@ -77,7 +77,7 @@ jobs:
             # Annotations API surfaces only ~10 lines, so lead with one
             # compressed summary: section pass counts, coat render diag,
             # and the first NG of each kind, then the tail as before.
-            SUM=$(grep -E "^\[|DIAG|沒過" /tmp/check.log | tr '\n' ' ' | cut -c1-900)
+            SUM=$( { grep -hE "^DIAG" .build/check/coat.txt; grep -E "^\[|沒過" /tmp/check.log; } | tr '\n' ' ' | cut -c1-900)
             echo "::error::SUMMARY ${SUM//%/%25}"
             grep -E "^ *NG" /tmp/check.log | head -n 3 | while IFS= read -r line; do
               echo "::error::FIRST ${line//%/%25}"

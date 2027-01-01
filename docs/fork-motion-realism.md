@@ -623,3 +623,26 @@ deg. Orbit bait r=0.5 u at 1.5 Hz: 0.97 u/s, heading turn
 every 0.5 s: max 3.15 u/s, yaw rate cap 4.6, yaw step
 2.2 deg/frame, zero yaw sign flips in all four. No instant
 direction flip, no V-sharp path; no parameter tuned.
+
+### Wake-from-sleep, pointer far (2027-01-01 08:27 session)
+
+Research: the wake stretch is pandiculation, an involuntary
+contraction-and-release reflex at sleep-wake transitions that
+resets muscle tone before deliberate movement (Cleveland Clinic,
+health.clevelandclinic.org/why-does-pandiculation-feel-so-good).
+Real cats stretch for seconds; the fork compresses it to
+lift 0.30 s + stretch 0.85 s for cursor usability, but the
+ordering is the realism criterion: no running before the
+stretch finishes, then a ramp, not instant full speed.
+
+Measured on the web Brain (measure_wake.js, scale 87, 120 Hz;
+idle until the mode, then pointer 10 u away, still):
+sleep -> stretch at 0.30 s, move at 1.16 s, root displacement
+during lift+stretch exactly 0, speed >0.05 at 1.24 s, half cap
+(3.1 u/s) at 1.81 s, 90% cap at 2.35 s, cap 6.2 at 2.85 s.
+Lie: stretch 0.26 s, move 0.86 s, half cap 1.43 s, cap 2.36 s.
+Sit (no stretch): move 0.18 s, half cap 0.70 s, cap 1.53 s.
+Fleeing pointer (4 u/s) after sleep: same wake timeline, cap
+reached at 2.85 s, still 2.25 u behind after 8 s -- the wake
+delay is not skipped to catch up. Swift Brain.swift wake
+constants match the web values exactly. No parameter tuned.
