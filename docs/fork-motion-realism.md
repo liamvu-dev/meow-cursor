@@ -1204,6 +1204,25 @@ symmetric in the turn itself (dip 3.96 at 0.3 s, align 0.63 s). From
 walk speed (2.5 u/s) the same flick aligns in 0.59 s with speed
 rising through the turn to 6.05. A tight 3u flick brakes to 0.92 u/s
 and settles diagonally without orbiting. Criteria 1/2/9 hold; no
-parameter tuned. Web suites 7/7, 0 FAIL. CI run 63 (`0c4c581`)
-failed -- diagnosis pending GitHub API rate-limit reset. Not yet
-verified on a real Mac.
+parameter tuned. Web suites 7/7, 0 FAIL. CI run 63 (`0c4c581`) failed in the harness: false 16, 誤判
+畫圈 3 / 瞄準 3 -- the 0.42u annulus let orbit dose accumulate
+across separate brief circle/aim segments of normal use.
+Not yet verified on a real Mac.
+
+## Creep then dart + orbit dose decay (2027-01-02 02:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_creep_dart.js`):
+pointer creeping east at 0.3/0.5/0.8/1.5 u/s for 6 s -- cat mean
+speed matches the creep (0.30/0.50/0.78/1.50 u/s, max = mean, no
+sprinting at slow prey, gap 0.59-1.25u). Pointer then darts at
+8 u/s: cat reaches 90% of the 6.2 u/s cap in 0.48-0.63 s (slower
+creep, longer lag), max speed exactly the cap, settles at the
+0.70u anchored offset with v=0 after the pointer stops. Criteria
+1/3/5 hold; no parameter tuned for creep/dart.
+
+Fix for CI run 63 (above): orbit dose now decays with tau 1.2 s
+(was 2.5 s) and resets after 0.5 s without circling (was 1.2 s),
+Swift + web. Sustained tight circling is unaffected (root-centred
+r=0.5u at 5 rad/s still dizzies at 4.9 s), false-trigger replica
+(40 min, sizes 58/91) still 0 wrong, web suites 7/7 0 FAIL.
+Not yet verified on a real Mac / CI.

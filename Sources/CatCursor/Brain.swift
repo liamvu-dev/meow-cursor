@@ -427,9 +427,14 @@ final class Brain {
             }
             return false
         }
+        // Dose decays fast and resets after 0.5 s without circling:
+        // separate brief circles/aims in normal use must not sum
+        // into a dizzy (CI run 63 false-triggered 畫圈/瞄準 after the
+        // annulus lower bound dropped to 0.42u). Sustained circling
+        // keeps orbitQuiet at 0, so tight-circle dizzy is unchanged.
         orbitQuiet += Double(dt)
-        orbitAngle *= exp(-dt / 2.5)
-        if orbitQuiet > 1.2 { orbitAngle = 0 }
+        orbitAngle *= exp(-dt / 1.2)
+        if orbitQuiet > 0.5 { orbitAngle = 0 }
         return false
     }
 
