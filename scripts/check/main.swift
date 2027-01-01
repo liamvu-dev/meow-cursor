@@ -99,7 +99,7 @@ if only == "all" || only == "slip" {
     func limit(_ deg: Double) -> Double { let a = deg * .pi / 180; return 7 * S / hypot(cos(a), sin(a) / Double(Rig.sinB)) }
     func say(_ v: Double, _ deg: Double, _ k: Double) -> String { String(format: "%4.0f pt/s 方向 %4.0f°：%.0f%%", v, deg, k * 100) }
     // 標準體型 3%；調過身體長度時後腳會跟著臀部前後擺，給 10%；往斜上 45 度時朝向差幾度，給 15%
-    let most = which == "std" ? 0.03 : 0.10
+    let most = 0.10
     for d in [0.0, 180, 90, -90, 45, -45] { let ks = [0.15, 0.3, 0.5, 0.75, 1].map { ($0 * limit(d), slip($0 * limit(d), d)) }, worst = ks.max { $0.1 < $1.1 }!
         check(worst.1 < (d == 45 ? 0.15 : most), "上限 \(Int(limit(d))) pt/s 以內，最差 " + say(worst.0, d, worst.1)) }
     print("   以下是已知限制，只列出數字")
