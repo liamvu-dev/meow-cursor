@@ -540,6 +540,15 @@ final class Brain {
 
     private func pickMode() -> Mode {
         if let m = playing { return m }
+        // Waking from sleep/lie outranks a click until lift+stretch
+        // finish: a far click at the wake instant used to skip the
+        // whole sequence and lunge in 0.11s (measured 2027-01-01).
+        // The press stays queued and plays once standing, speed
+        // still capped by the wake ramp. Sit/groom (no stretch)
+        // keep instant paw response.
+        if wakeT >= 0, wakeStretch > 0, wakeT < wakeLift + wakeStretch {
+            return wakeT < wakeLift ? wakeFrom : .stretch
+        }
         if let m = press { return m == .pawL && dragging ? .drag : m }
         if rollLeft > 0 { return .roll }
         if let m = shakeMode { return m }
@@ -635,8 +644,10 @@ final class Brain {
         // resets once the pointer leaves stillRadius, so sub-threshold
         // jitter never reaches here. A per-frame moved threshold made
         // slow creep skip lift+stretch entirely (and depended on Hz).
-        guard playing == nil, press == nil, idle < 0.15,
-              simd_length(moved) > 0 else { return }
+        // A click also wakes (press held), even with no pointer
+        // motion; pickMode queues the paw behind lift+stretch.
+        guard playing == nil, idle < 0.15,
+              simd_length(moved) > 0 || press != nil else { return }
         switch modeBefore {
         case .sleep:
             wakeFrom = .sleep; wakeLift = 0.30; wakeStretch = 0.85; wakeStand = 0.25; wakeRamp = 1.1
