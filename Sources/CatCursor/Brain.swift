@@ -149,7 +149,22 @@ final class Brain {
     private var rollLeft: Float = 0, spin: Float = 0, spinVel: Float = 0
     private var meowT: Float?
     private var shake = ShakeDetector()
-    private var shakeMode: Mode?, shakeT: Float = 0, shakeSpin: Float = 0, shakeRest: D2?
+    private var shakeMode: Mode?, shakeT: Float = 0, shakeRest: D2?
+    // Fork dizzy recovery (user 2027-01-01): dose from how long/fast
+    // the cursor circled or shook, a phase timeline that holds at
+    // the peak while the stimulus continues, an integrated wobble
+    // phase (frequency decays in recovery) and a post-dizzy speed
+    // ramp so the first chase steps are tentative, not a snap back
+    // to full run. Orbit tracking catches fast circling around the
+    // cat, which the horizontal shake detector cannot see (its
+    // travelY gate rejects a pure circle).
+    private var dizzyDose: Float = 0, dizzyPhase: Float = 0
+    private var dizzyClock: Float = 0, dizzyWobble: Float = 0
+    private var dizzyDir: Float = 1, dizzyDuration: Float = 5
+    private var dizzyStimulus = false
+    private var dizzyAfterT: Double = -1, dizzyAfterRamp: Double = 1.2
+    private var orbitAngle: Float = 0, orbitBearing: Float?
+    private var orbitQuiet: Double = 0
     private var napping = false, wantStretch = false, stretching = false
     private var playing: Mode?, playT: Float = 0, playPoint = D2(0, 0)
 
@@ -161,6 +176,7 @@ final class Brain {
     func play(_ mode: Mode) {
         playing = mode; playT = 0; playPoint = pointer
         press = nil; dragging = false; rollLeft = 0; meowT = nil; shakeMode = nil; stretching = false
+        dizzyDose = 0; dizzyAfterT = -1; orbitAngle = 0; orbitBearing = nil
         if [.pawL, .pawR, .both].contains(mode) { clickAge = 0 }
         if mode == .roll { spin = 0; spinVel = 8 }
         if self.mode == mode { restart(0.15) }
@@ -183,7 +199,7 @@ final class Brain {
         updateIdle(step, busy: f.busy)
         updateButtons(f, dt)
         updateScroll(f.scroll, raw: raw, dt: dt)
-        updateShake(moved, dt)
+        updateShake(moved, dt, unit)
         if f.volumeChanged, press == nil { wake(); if (meowT ?? 1) > 0.4 { meowT = 0; if mode == .meow { restart(0.08) } } }
         updatePlay(dt)
         updateWakeTrigger(modeBefore, moved, dt)
@@ -218,6 +234,16 @@ final class Brain {
         c.press = pressed; c.blink = bump(Float(blinkT) / 0.16)
         c.turnU = turnU; c.turnBlend = turnBlend
         c.bodyPhase = bodyPhase; c.grip = gripBlend; c.gaitDir = gaitDir
+        if playing == .dizzy {
+            c.dizzyDose = 0.65; c.dizzyDuration = 5; c.dizzyWobble = -1
+        } else if shakeMode == .dizzy {
+            c.dizzyDose = dizzyDose; c.dizzyDuration = dizzyDuration
+            c.dizzyDir = dizzyDir; c.dizzyWobble = dizzyWobble
+        } else if dizzyAfterT >= 0 {
+            let left = Float(max(0, 1 - dizzyAfterT / max(dizzyAfterRamp, 0.01)))
+            c.dizzyDose = dizzyDose * left; c.dizzyDuration = dizzyDuration
+            c.dizzyDir = dizzyDir; c.dizzyWobble = dizzyWobble
+        } else { c.dizzyDose = 0 }
         c.target = reach((pointer - root) / unit)
         var p = pose(c)
         applySecondary(&p)
@@ -260,7 +286,11 @@ final class Brain {
     private func updateButtons(_ f: InputFrame, _ dt: Float) {
         let down = (f.left, f.right, f.middle)
         func hit(_ m: Mode) {
-            playing = nil; meowT = nil; rollLeft = 0; shakeMode = nil; stretching = false; shake.reset()
+            playing = nil; meowT = nil; rollLeft = 0; stretching = false; shake.reset()
+            // A click interrupts dizzy with a paw swat, but the
+            // vestibular state keeps recovering underneath (pose
+            // overlay + speed cap), it does not vanish (2027-01-01).
+            if shakeMode != .dizzy { shakeMode = nil }
             if mode == m { restart(0.05) }
             press = m; pressT = 0; pressed = 1; clickAge = 0; wake()
         }
@@ -305,7 +335,8 @@ final class Brain {
             rollLeft = goalDist > 1.8
                 ? max(rollLeft, min(1.8, Float(goalDist / 3.0)))
                 : 0.35
-            playing = nil; meowT = nil; shakeMode = nil; stretching = false; wake()
+            playing = nil; meowT = nil; stretching = false; wake()
+            if shakeMode == .dizzy { endDizzyToAfter() } else { shakeMode = nil }
             anchorPointer = nil; settled = false // roll travels, even near
         } else if mode == .roll, rollLeft > 0 {
             let groundSpin = min(15, Float(simd_length(vel)) / 0.27)
@@ -314,23 +345,175 @@ final class Brain {
         spin = wrapPi(spin + spinVel * dt)
     }
 
-    private func updateShake(_ moved: D2, _ dt: Float) {
+    /// Dizzy dose -> seconds of recovery after the stimulus stops:
+    /// a brief circle is mild and short, prolonged fast circling
+    /// saturates near the top. Total dizzy+recovery after stopping
+    /// lands ~3.3-4.5 s (user 2027-01-01: old fixed ~2.44 s exit
+    /// read too fast, and did not care about dose at all).
+    private func dizzyPostDuration() -> Float { 3.0 + 1.5 * dizzyDose }
+
+    private func startDizzy(dose: Float, dir: Float) {
+        if shakeMode != .dizzy {
+            shakeMode = .dizzy; dizzyPhase = 0; dizzyClock = 0
+            dizzyWobble = 0; dizzyDose = 0
+        }
+        dizzyDose = max(dizzyDose, min(1, dose))
+        dizzyDir = dir < 0 ? -1 : 1
+        dizzyStimulus = true; dizzyAfterT = -1
+        meowT = nil; stretching = false
+        dizzyDuration = max(dizzyPhase, 1.25) + dizzyPostDuration()
+    }
+
+    private func endDizzyToAfter() {
+        guard shakeMode == .dizzy else { return }
+        shakeMode = nil; dizzyAfterT = 0
+        dizzyAfterRamp = 0.9 + 0.7 * Double(dizzyDose)
+        shake.reset(); orbitAngle = 0
+    }
+
+    /// Fast circling around the cat: accumulate the pointer bearing
+    /// around the root while it stays in a believable annulus and
+    /// moves mostly tangentially. Two full fast revolutions
+    /// (>= ~3.6 rad/s bearing rate, a 90pt circle at ~1.2 Hz+)
+    /// make the cat dizzy; the slow circles of normal play
+    /// (<= 2.5 rad/s in the circle/gaze suites) never qualify.
+    /// Returns true while the circling stimulus is present.
+    private func updateOrbit(_ moved: D2, _ dt: Float, _ unit: Double) -> Bool {
+        let delta = groundDelta(pointer - root, unit)
+        let radius = simd_length(delta)
+        guard dt > 0, press == nil, rollLeft == 0, playing == nil,
+              radius > 0.35 else {
+            orbitAngle *= exp(-dt / 2.5); orbitBearing = nil
+            return false
+        }
+        let bearing = Float(atan2(delta.y, delta.x))
+        defer { orbitBearing = bearing }
+        guard let last = orbitBearing else { return false }
+        let dAng = wrapPi(bearing - last)
+        let angVel = dAng / dt
+        // Raw pointer velocity, not pointerVel: the smoothed chase
+        // feedforward lags ~90 degrees at circling frequency and
+        // reads as radial (measured radial ratio ~0.9, gate never
+        // passed). Threshold 3.6: bearing rate around an offset
+        // root dips well under the circling rate each revolution.
+        let rawVel = groundDelta(moved / Double(dt), unit)
+        let pSpeed = simd_length(rawVel)
+        let radial = abs(simd_dot(rawVel, delta) / radius)
+        let circling = radius > 0.55 && radius < 3.4
+            && abs(angVel) > 3.6 && pSpeed > 2.2
+            && radial < 0.85 * pSpeed + 0.4
+        if circling {
+            orbitAngle += dAng; orbitQuiet = 0
+            let dir: Float = orbitAngle < 0 ? -1 : 1
+            if shakeMode != .dizzy, abs(orbitAngle) >= 4 * .pi {
+                startDizzy(dose: 0.22, dir: dir)
+            }
+            if shakeMode == .dizzy {
+                dizzyDose = min(1, dizzyDose
+                    + dt * (0.10 + 0.006 * abs(angVel)))
+                if abs(orbitAngle) > 2 * .pi { dizzyDir = dir }
+                return true
+            }
+            return false
+        }
+        orbitQuiet += Double(dt)
+        orbitAngle *= exp(-dt / 2.5)
+        if orbitQuiet > 1.2 { orbitAngle = 0 }
+        return false
+    }
+
+    private func updateShake(_ moved: D2, _ dt: Float, _ unit: Double) {
         if press != nil || rollLeft > 0 { shake.reset() }
         shake.add(pointer, moved, clock)
-        if playing == nil, let kind = shake.kind(clock), shakeMode != .dizzy, shakeMode != kind {
-            shakeMode = kind; shakeT = 0; shakeSpin = 0; shakeRest = nil; meowT = nil; stretching = false
+        let orbitStimulus = updateOrbit(moved, dt, unit)
+        var shakeStimulus = false
+        if playing == nil, let kind = shake.kind(clock) {
+            if kind == .dizzy {
+                shakeStimulus = true
+                let dir: Float = yawVel < -0.2 ? -1 : 1
+                if shakeMode != .dizzy {
+                    startDizzy(dose: 0.20 + 0.18 * shake.intensity, dir: dir)
+                }
+            } else if shakeMode == nil {
+                shakeMode = .purr; shakeT = 0; shakeRest = nil
+                meowT = nil; stretching = false
+            }
+        }
+        if shakeMode == .dizzy, shake.active(clock),
+           shake.lastSpeed > 850, shake.lastSwing > 55 {
+            shakeStimulus = true
+        }
+        // Post-dizzy tentative-chase ramp clock.
+        if shakeMode != .dizzy, dizzyAfterT >= 0 {
+            dizzyAfterT += Double(dt)
+            if dizzyAfterT > dizzyAfterRamp { dizzyAfterT = -1; dizzyDose = 0 }
         }
         guard let m = shakeMode else { return }
+        if m == .dizzy {
+            let stimulus = orbitStimulus || shakeStimulus
+            if stimulus, !dizzyStimulus, dizzyPhase > 1.25 {
+                // Re-triggered during recovery: dose grows again,
+                // phase eases back toward the peak below.
+                dizzyDose = min(1, dizzyDose + 0.08)
+            }
+            if shakeStimulus {
+                dizzyDose = min(1, dizzyDose
+                    + dt * (0.05 + 0.09 * shake.intensity))
+            }
+            dizzyStimulus = stimulus
+            dizzyClock += dt
+            if stimulus {
+                // Hold at the peak while circling/shaking continues;
+                // phase approaches the hold slowly from either side
+                // so re-triggering never snaps the pose.
+                if dizzyPhase < 1.25 {
+                    dizzyPhase = min(1.25, dizzyPhase + dt * 0.85)
+                } else if dizzyPhase > 1.25 {
+                    dizzyPhase = max(1.25, dizzyPhase - dt * 0.75)
+                }
+                dizzyDuration = max(dizzyPhase, 1.25) + dizzyPostDuration()
+            } else {
+                if dizzyClock > dt, dizzyPhase <= 1.25,
+                   dizzyDuration > dizzyPhase + dizzyPostDuration() + 0.01 {
+                    // Stimulus stopped before the hold: the recovery
+                    // clock starts from here, not from the hold.
+                    dizzyDuration = dizzyPhase + dizzyPostDuration()
+                }
+                dizzyPhase += dt
+            }
+            // Wobble frequency: 0.62 Hz through the peak, decaying
+            // to 0.30 Hz across recovery. Integrated, so the head
+            // figure-eight never jumps phase.
+            let recStart = dizzyDuration - 1.75
+            var freq: Float = 0.62
+            if dizzyPhase > recStart {
+                let k = min(1, (dizzyPhase - recStart) / 1.75)
+                freq = 0.62 + (0.30 - 0.62) * k
+            }
+            dizzyWobble += freq * dt
+            shakeT = dizzyPhase
+            // Pointer far away does not cancel recovery: the cat
+            // finishes getting its balance, takes tentative steps
+            // late in the timeline (follow cap), then chases under
+            // the post-dizzy ramp. No snap to full speed.
+            if !stimulus, dizzyPhase >= dizzyDuration {
+                endDizzyToAfter(); wake()
+            }
+            return
+        }
+        // Purr: gentle shake, unchanged timing, still leaves when
+        // the pointer moves away.
         shakeT += dt
         let shaking = shake.active(clock)
-        if m == .dizzy, shaking, shakeT > 0.45 { shakeT = 0.45; shakeSpin = wrapPi(shakeSpin + 17 * dt) } // 還在晃就繼續轉
-        // 停下來之後再動、或直接走遠，就立刻起來跟上
-        if shaking { shakeRest = nil } else if shakeRest == nil, idle > 0.08 { shakeRest = pointer }
-        let left = shakeRest.map { simd_distance(pointer, $0) > 8 } ?? (abs(pointer.x - shake.center) > shake.reach || abs(pointer.y - shake.centerY) > shake.reach)
+        if shaking { shakeRest = nil }
+        else if shakeRest == nil, idle > 0.08 { shakeRest = pointer }
+        let left = shakeRest.map { simd_distance(pointer, $0) > 8 }
+            ?? (abs(pointer.x - shake.center) > shake.reach
+                || abs(pointer.y - shake.centerY) > shake.reach)
         if left { shakeMode = nil; shake.reset() }
-        else if shakeT > (m == .purr ? 2.1 : 2.65) {
+        else if shakeT > 2.1 {
             wake(); shakeT = 0
-            if m == .purr, shaking { restart(0.15) } else { shakeMode = nil } // 還在輕晃就再呼嚕一輪
+            if shaking { restart(0.15) } else { shakeMode = nil }
         }
     }
 
@@ -340,7 +523,7 @@ final class Brain {
         playT += dt
         if playT < 0.6 { playPoint = pointer } // 剛按完面板按鈕手會晃，先不算
         let length: [Mode: Float] = [.move: 2.6, .pawL: 0.75, .pawR: 0.75, .both: 1.3, .drag: 2.2, .load: 2.6, .roll: 1.6,
-                                     .meow: 0.8, .purr: 2.1, .dizzy: 2.65, .sleep: 4, .stretch: 1.4]
+                                     .meow: 0.8, .purr: 2.1, .dizzy: 5.0, .sleep: 4, .stretch: 1.4]
         if playT > length[m] ?? 3 || simd_distance(pointer, playPoint) > 24 { playing = nil; wake() }
     }
 
@@ -385,9 +568,10 @@ final class Brain {
         switch b {
         case .pawL, .pawR, .drag: return 0.10
         case .both: return 0.12
-        case .move: return a == .roll ? 0.38 : [.pawL, .pawR, .meow].contains(a) ? 0.14 : [.sit, .groom, .lie, .sleep, .stretch].contains(a) ? 0.30 : 0.22
+        case .move: return a == .roll || a == .dizzy ? 0.38 : [.pawL, .pawR, .meow].contains(a) ? 0.14 : [.sit, .groom, .lie, .sleep, .stretch].contains(a) ? 0.30 : 0.22
         case .roll: return 0.16
-        case .dizzy, .meow, .purr: return 0.16
+        case .dizzy: return 0.28
+        case .meow, .purr: return 0.16
         case .sit, .load, .groom: return 0.45
         case .stretch: return 0.40
         case .lie, .sleep: return 0.85
@@ -473,6 +657,15 @@ final class Brain {
         if startT >= 0, startT < 0.16 {
             f *= 0.15 + 0.85 * smoothD(0, 1, startT / 0.16)
         }
+        // Dizzy: a click swat/drag still works but the body cannot
+        // lunge at full press speed while balance is gone; after
+        // recovery the chase ramps walk -> run like a short wake.
+        if shakeMode == .dizzy, press != nil { f *= 0.35 }
+        if dizzyAfterT >= 0 {
+            let r = smoothD(0, 1, dizzyAfterT / max(dizzyAfterRamp, 0.01))
+            f *= Motion.maxWalk / Motion.maxRun
+                + (1 - Motion.maxWalk / Motion.maxRun) * r
+        }
         return f
     }
 
@@ -516,7 +709,11 @@ final class Brain {
     /// How much gaze overrides the pose's authored head orientation.
     private func gazeWeight() -> Float {
         switch mode {
-        case .sleep, .roll, .dizzy, .purr: return 0
+        case .sleep, .roll, .purr: return 0
+        case .dizzy:
+            // Eyes refocus only late in recovery.
+            let k = (dizzyPhase - (dizzyDuration - 0.95)) / 0.95
+            return 0.65 * smooth(0, 1, playing != nil ? 0 : k)
         case .groom: return 0.2
         case .lie: return 0.6
         case .load: return 0.5
@@ -527,7 +724,8 @@ final class Brain {
 
     private func updateGaze(_ dt: Float, _ unit: Double) {
         guard dt > 0 else { return }
-        if mode == .sleep || mode == .roll || mode == .dizzy || mode == .purr {
+        if mode == .sleep || mode == .roll || mode == .purr
+            || (mode == .dizzy && dizzyPhase <= dizzyDuration - 0.95) {
             // Eyes closed / spinning: gaze state freezes, eye offset
             // decays; on wake the head lifts toward the cursor from
             // wherever it was, at the capped rate.
@@ -546,6 +744,7 @@ final class Brain {
         // Behind-the-back turns a bit slower than front tracking.
         var rateCap: Float = abs(wrapPi(gazeBearing - yaw)) > 1.6 ? 3.8 : 5.6
         if mode == .lie { rateCap = min(rateCap, 1.8) }
+        if mode == .dizzy { rateCap = min(rateCap, 2.2) }
         if settled, abs(err) < 0.01 {
             gazeHeadYaw = relTarget; gazeHeadYawVel = 0
         } else {
@@ -706,6 +905,13 @@ final class Brain {
             // harness NG 26.0pt at scale 91, run 36/37).
             if goalDist > 0.12 { target = goalBearing }
             else if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
+        case .dizzy:
+            // Body holds its facing through onset/peak (the pose
+            // carries the sway); late recovery it turns slowly
+            // toward the goal for the tentative first steps.
+            if dizzyPhase > dizzyDuration - 0.85, goalDist > 0.35 {
+                target = goalBearing
+            } else { target = yaw }
         case .move, .pawL, .pawR, .meow:
             if stepTurn {
                 // Planted stepping turn toward the pointer bearing
@@ -765,6 +971,7 @@ final class Brain {
         // 180-degree reversal now arcs in ~1.0 s instead of ~1.4 s,
         // still far from an instant flip.
         let rateCap: Float = stepTurn ? 3.4
+            : mode == .dizzy ? (dizzyPhase > dizzyDuration - 0.85 ? 2.4 : 1.5)
             : anchorPointer != nil ? 2.8
             : [.sit, .groom, .lie, .sleep, .load].contains(mode) ? 2.2
             : speed < 0.8 ? 3.2
@@ -935,6 +1142,12 @@ final class Brain {
         case .pawL, .pawR, .both: cap = Motion.maxPress
         case .drag: cap = lerpD(Motion.maxRun, Motion.maxDrag, Double(gripBlend))
         case .roll: cap = 3.8 // tumble toward cursor, below run cap
+        case .dizzy:
+            // Planted through onset/peak (brakes to a stop); the
+            // last ~0.85 s allows tentative half-walk steps toward
+            // a far cursor instead of waiting, then snapping.
+            cap = dizzyPhase > dizzyDuration - 0.85
+                ? Motion.maxWalk * 0.5 : 0
         default: cap = 0
         }
         if playing != nil { cap = 0 }
@@ -1009,7 +1222,7 @@ final class Brain {
             let arrive = (mode == .pawL || mode == .pawR) && dist > 0.30 && dist < 1.20
                 ? cap
                 : min(cap, dist / Motion.arriveTau)
-            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll || mode == .dizzy) && !anchored {
                 // Nonholonomic drive (anchored arrival/retreat is a
                 // small sidestep/back-up adjustment with frozen
                 // facing, so it keeps direct desired velocity): a cat accelerates along its
@@ -1057,7 +1270,7 @@ final class Brain {
             accel += da
             let sp0 = simd_length(vel)
             vel += accel * h
-            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll) && !anchored {
+            if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll || mode == .dizzy) && !anchored {
                 // Ground friction kills sideways velocity fast: paws
                 // grip, the body cannot be dragged laterally.
                 let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
@@ -1413,6 +1626,17 @@ final class Brain {
 
     private func pose(_ c: AnimContext) -> Pose {
         let t = playing != nil ? playT : modeT
+        var p = poseMode(c, t)
+        // Interruptions keep the wobble: click/drag/tentative chase
+        // poses get the dizzy overlay while dose remains.
+        if mode != .dizzy, mode != .roll,
+           shakeMode == .dizzy || dizzyAfterT >= 0 {
+            Anim.dizzyOverlay(&p, c)
+        }
+        return p
+    }
+
+    private func poseMode(_ c: AnimContext, _ t: Float) -> Pose {
         switch mode {
         case .move: return Anim.move(c)
         case .pawL, .pawR:
@@ -1426,9 +1650,7 @@ final class Brain {
         case .meow: return Anim.meow(c, t: playing != nil ? t : meowT ?? 0)
         case .purr: return Anim.purr(c, t: playing != nil ? t : shakeT)
         case .dizzy:
-            var p = Anim.dizzy(c, t: playing != nil ? t : shakeT)
-            if playing == nil { p.yaw += shakeSpin * (1 - smooth(0.55, 0.9, shakeT)) }
-            return p
+            return Anim.dizzy(c, t: playing != nil ? t : dizzyPhase)
         case .sit: return Anim.sit(c)
         case .groom: return Anim.groom(c, t: t)
         case .lie: return Anim.lie(c)
@@ -1450,14 +1672,21 @@ final class Brain {
 
     private func effects() -> [Effect] {
         let t = playing != nil ? playT : modeT
+        if playing == nil, shakeMode == .dizzy, mode != .dizzy, mode != .roll {
+            return dizzyPhase < dizzyDuration - 0.55
+                ? [Effect(kind: .stars, t: max(0, dizzyClock - 0.45))] : []
+        }
         switch mode {
         case .purr: return [Effect(kind: .hearts, t: t)]
         case .sleep: return t > 0.6 ? [Effect(kind: .zzz, t: t - 0.6)] : []
         case .meow: return [Effect(kind: .meow, t: playing != nil ? t : meowT ?? 0)]
         case .load: return [Effect(kind: .loadDots, t: t)]
         case .dizzy:
-            let s = playing != nil ? playT : shakeT
-            return s < 0.6 ? [Effect(kind: .shakeLines, t: t)] : s < 2.4 ? [Effect(kind: .stars, t: s - 0.6)] : []
+            let s = playing != nil ? playT : dizzyPhase
+            let dur = playing != nil ? 5.0 : dizzyDuration
+            let starT = playing != nil ? s - 0.45 : dizzyClock - 0.45
+            return s < 0.45 ? [Effect(kind: .shakeLines, t: t)]
+                : s < dur - 0.55 ? [Effect(kind: .stars, t: max(0, starT))] : []
         case .roll: return [Effect(kind: .rollArcs, t: t)]
         case .move where busyT > 0.15: return [Effect(kind: .loadDots, t: Float(busyT))] // 邊走也看得出系統在忙
         default: return []
@@ -1471,8 +1700,15 @@ private struct ShakeDetector {
     private var turns: [Turn] = []
     private var dir: Double = 0, edge: Double = 0, travelY: [(Double, Double)] = []
     private(set) var center: Double = 0, centerY: Double = 0, reach: Double = 100
+    /// Fork dizzy dose input: how violent the shake is, 0...1,
+    /// plus the raw speed/swing for stimulus continuation.
+    private(set) var intensity: Float = 0
+    private(set) var lastSpeed: Double = 0, lastSwing: Double = 0
 
-    mutating func reset() { turns = []; dir = 0; travelY = [] }
+    mutating func reset() {
+        turns = []; dir = 0; travelY = []
+        intensity = 0; lastSpeed = 0; lastSwing = 0
+    }
 
     mutating func add(_ p: D2, _ moved: D2, _ now: Double) {
         if dir == 0 { if moved.x != 0 { dir = moved.x > 0 ? 1 : -1; edge = p.x }; return }
@@ -1491,7 +1727,7 @@ private struct ShakeDetector {
     func active(_ now: Double) -> Bool { turns.last.map { now - $0.time < 0.28 } ?? false }
 
     /// 要連續來回、每一趟差不多長、大致在原地、而且以水平為主，才算晃動
-    func kind(_ now: Double) -> Mode? {
+    mutating func kind(_ now: Double) -> Mode? {
         guard active(now), turns.count >= 5 else { return nil }
         let s = turns.suffix(4).map(\.swing), most = s.max()!, least = s.min()!, sum = s.reduce(0, +)
         guard least > 14, least > most * 0.35 else { return nil }
@@ -1503,6 +1739,10 @@ private struct ShakeDetector {
         let gaps = (n - 4..<n).map { turns[$0].time - turns[$0 - 1].time }
         guard gaps.min()! > gaps.max()! * 0.45 else { return nil }
         let speed = sum / time
+        lastSpeed = speed; lastSwing = sum / 4
+        let bySpeed = min(1, max(0, (speed - 1000) / 1200))
+        let bySwing = min(1, max(0, (sum / 4 - 70) / 90))
+        intensity = Float(0.6 * bySpeed + 0.4 * bySwing)
         if speed > 1000, sum / 4 > 70 { return .dizzy }
         return .purr
     }

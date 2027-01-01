@@ -52,6 +52,17 @@ struct AnimContext {
     /// them on replant (measured hind reach 2.61x after drag
     /// release). Brain eases this through 0 on direction changes.
     var gaitDir: Float = 1
+    /// Fork dizzy recovery (user 2027-01-01: the old dizzy exit was
+    /// too fast to believe). Brain owns the dose (0...1 from how long
+    /// and how fast the cursor circled/shook), the phase timeline
+    /// length, the vestibular direction and an integrated wobble
+    /// phase in cycles whose frequency decays during recovery.
+    /// Defaults are the panel/preview dose; dizzyWobble -1 means a
+    /// static preview, which derives the phase from t instead.
+    var dizzyDose: Float = 0.65
+    var dizzyDuration: Float = 5.0
+    var dizzyDir: Float = 1
+    var dizzyWobble: Float = -1
 }
 
 enum Anim {
@@ -506,20 +517,108 @@ enum Anim {
     }
 
     /// 大力晃：轉兩圈後倒下，肚子朝觀眾、腳抽動，最後爬起來。
+    /// Fork dizzy recovery, phased and dose-scaled (user
+    /// 2027-01-01: "animation sau đó hơi nhanh, không giống thật").
+    /// The old pose spun two full turns in 0.65 s, shook the head
+    /// at ~3.2 Hz, fell in 0.25 s and got up in 0.3 s on a fixed
+    /// 2.65 s timeline whatever the dose. This one takes the whole
+    /// dizzyDuration Brain hands it (phase timeline; ~4.3-5.8 s,
+    /// of which 3.0-4.5 s runs after the stimulus stops):
+    ///   onset   brake/slide, head lagging the circling direction,
+    ///           ears droop, eyes unfocus into spirals
+    ///   peak    slow figure-eight head wobble (Brain integrates
+    ///           dizzyWobble at 0.62 Hz decaying to 0.30 Hz), body
+    ///           sway with weight shifts, occasional stagger step
+    ///           out to catch balance, tail low counterbalancing,
+    ///           then a slow sprawl scaled by dose
+    ///   recover wobble amplitude decays, one slow head shake,
+    ///           slow blink, spiral fades, get up over ~0.8 s and
+    ///           tentative first steps (Brain ramps speed after)
     static func dizzy(_ c: AnimContext, t: Float) -> Pose {
         var p = stand(c)
-        let up = smooth(2.3, 2.6, t), k = smooth(0.55, 0.80, t) * (1 - up)
-        p.yaw = smooth(0, 0.65, t) * tau * 2
-        p.dizzy = smooth(0.1, 0.3, t) * (1 - up)
-        p.eyeOpen = 1; p.earBack = 0.15 * (1 - up)
-        p.headRoll = sin(t * 20) * 0.12 * smooth(0, 0.2, t) * (1 - k)
+        let dose = clamp01(c.dizzyDose)
+        let dur = max(c.dizzyDuration, 2.5)
+        let dir: Float = c.dizzyDir < 0 ? -1 : 1
+        let wob = c.dizzyWobble >= 0 ? c.dizzyWobble : t * 0.55
+        let a = wob * tau
+        // Severity envelope: builds over the onset, holds through
+        // the peak, releases across the last ~0.9 s of recovery.
+        let env = smooth(0, 0.55, t) * (1 - smooth(dur - 0.9, dur, t))
+        // Wobble amplitude decays across the whole recovery, not
+        // just the final envelope release.
+        let ampDecay = 1 - 0.55 * smooth(dur - 1.75, dur, t)
+        let amp = (0.55 + 0.45 * dose) * env * ampDecay
+        // Fall: slow sprawl starting after the first stagger,
+        // deeper with dose; get up slowly near the end.
+        let fallIn = smooth(0.85, 1.75, t)
+        let getUp = smooth(dur - 1.25, dur - 0.45, t)
+        let fall = fallIn * (1 - getUp) * (0.45 + 0.55 * dose)
+        // Head: figure-eight wobble -- yaw and roll a quarter cycle
+        // apart, pitch at twice the frequency, all slow. Plus a
+        // vestibular lag toward the circling direction that unwinds
+        // as recovery completes.
+        let lag = dir * 0.30 * smooth(0, 0.7, t) * (1 - smooth(dur - 1.4, dur, t))
+        p.headYaw = lag + dir * sin(a) * 0.17 * amp
+        p.headRoll = sin(a + 1.1) * 0.21 * amp
+        p.headPitch = -0.10 * env + sin(a * 2 + 0.4) * 0.07 * amp
+        p.head += V3(-0.02 * env, sin(a + 0.6) * 0.020 * amp,
+                     -0.035 * env + cos(a * 2) * 0.008 * amp)
+        // One slow head shake late in recovery, then a slow blink
+        // as the eyes refocus (spiral fades before it).
+        let shakeWin = smooth(dur - 1.55, dur - 1.25, t)
+            * (1 - smooth(dur - 0.75, dur - 0.45, t))
+        p.headYaw += sin((t - (dur - 1.55)) * 9.0) * 0.16 * shakeWin
+        let blinkWin = smooth(dur - 0.85, dur - 0.55, t)
+            * (1 - smooth(dur - 0.35, dur - 0.05, t))
+        p.dizzy = smooth(0.15, 0.6, t) * (1 - smooth(dur - 1.1, dur - 0.55, t))
+        p.eyeOpen = max(0.08, 1 - 0.30 * env - 0.75 * blinkWin)
+        p.earBack = 0.5 * env
+        p.mouth = 0.14 * env
+        p.lookY = sin(a) * 0.35 * amp
+        p.lookZ = -0.15 * env + cos(a * 2) * 0.12 * amp
+        // Body sway with weight shift, counter-phase to the head;
+        // crouches a little as balance goes.
+        let sway = sin(a - 0.7) * amp
+        p.roll = sway * 0.15
+        p.hip += V3(0, sway * 0.030, -0.030 * env)
+        p.chest += V3(0, -sway * 0.020, -0.026 * env)
+        p.yaw = dir * 0.35 * smooth(0, 0.9, t)
+            * (1 - smooth(dur - 1.3, dur, t))
+        // Stagger steps: while still upright (onset/peak and again
+        // while getting up) each paw occasionally steps out wide
+        // and lifts to catch balance, in sequence, never in unison.
+        let upright = env * (1 - fall)
+        func stagger(_ base: V3, _ off: Float, _ sideSign: Float) -> V3 {
+            let cyc = wob * 0.5 + off
+            let f = cyc - floor(cyc)
+            let lift = sin(f * .pi) * upright
+            return base + V3(dir * 0.018 * lift,
+                             sideSign * 0.045 * lift,
+                             0.055 * lift)
+        }
+        p.pawFL = stagger(p.pawFL, 0.0, 1)
+        p.pawHR = stagger(p.pawHR, 0.28, -1)
+        p.pawFR = stagger(p.pawFR, 0.52, -1)
+        p.pawHL = stagger(p.pawHL, 0.76, 1)
+        // Tail low, counterbalancing the sway.
+        p.tailPitch = lerp(p.tailPitch, 0.16, env)
+        p.tailCurl = lerp(p.tailCurl, 0.30, env)
+        p.tailYaw = -sway * 0.5
+        p.tailYawCurl = -sway * 0.22
+        // Fallen sprawl, reached slowly; twitches are slow now.
         var f = p
-        let tw = sin(t * 15) * 0.02
-        f.hip = V3(-0.18, 0, 0.20); f.chest = V3(0.10, 0, 0.20); f.head = V3(0.29, 0, 0.27)
-        f.headPitch = -0.70 + sin(t * 3) * 0.06; f.headYaw = 0.12 * c.side; f.headRoll = 0
-        let near = V3(0.24, 0.10 * c.side, -0.08 + tw), farF = V3(0.18, -0.08 * c.side, -0.06 - tw)
-        f.pawFL = c.side > 0 ? near : farF; f.pawFR = c.side > 0 ? farF : near
-        f.pawHL = V3(-0.16, 0.11, -0.10 - tw); f.pawHR = V3(-0.20, -0.11, -0.08 + tw)
+        let tw = sin(a * 0.5 + 1.3) * 0.012 * env
+        f.hip = V3(-0.18, 0, 0.20); f.chest = V3(0.10, 0, 0.20)
+        f.head = V3(0.29, 0, 0.27)
+        f.headPitch = -0.62 + sin(a * 0.5) * 0.05 * env
+        f.headYaw = lag * 0.5 + 0.10 * c.side
+        f.headRoll = sin(a + 1.1) * 0.10 * amp
+        let near = V3(0.24, 0.10 * c.side, -0.08 + tw)
+        let farF = V3(0.18, -0.08 * c.side, -0.06 - tw)
+        f.pawFL = c.side > 0 ? near : farF
+        f.pawFR = c.side > 0 ? farF : near
+        f.pawHL = V3(-0.16, 0.11, -0.10 - tw)
+        f.pawHR = V3(-0.20, -0.11, -0.08 + tw)
         // Fork: fallen sprawl pulled toward chest/hip for stub legs
         // (full 3D, paws are in the air); see restPull.
         let pf = restPull(c)
@@ -527,9 +626,33 @@ enum Anim {
         f.pawFR = f.chest + (f.pawFR - f.chest) * pf
         f.pawHL = f.hip + (f.pawHL - f.hip) * pf
         f.pawHR = f.hip + (f.pawHR - f.hip) * pf
-        f.roll = 1.95 * c.side; f.lift = -0.05
-        f.tailPitch = 0.1; f.tailCurl = 0; f.tailYaw = 0.35 * c.side; f.tailYawCurl = (0.12 + sin(t * 6) * 0.05) * c.side
-        f.mouth = 0.25
-        return Pose.mix(p, f, k)
+        f.roll = 1.80 * c.side; f.lift = -0.05
+        f.tailPitch = 0.12; f.tailCurl = 0.18
+        f.tailYaw = 0.30 * c.side - sway * 0.2
+        f.tailYawCurl = (0.10 + sin(a * 0.5) * 0.04) * c.side
+        f.mouth = 0.20 * env
+        return Pose.mix(p, f, fall)
+    }
+
+    /// Wobble overlay for poses that interrupt dizzy (click swat,
+    /// drag, tentative chase steps): the paw action wins, but the
+    /// head/body keep swaying slowly, ears stay drooped and the
+    /// eyes stay unfocused until recovery finishes. Amplitude is
+    /// the remaining dose Brain passes in the context.
+    static func dizzyOverlay(_ p: inout Pose, _ c: AnimContext) {
+        let dose = clamp01(c.dizzyDose)
+        guard dose > 0.01 else { return }
+        let wob = c.dizzyWobble >= 0 ? c.dizzyWobble : c.time * 0.55
+        let a = wob * tau
+        let amp = dose
+        p.headYaw += sin(a) * 0.14 * amp
+        p.headRoll += sin(a + 1.1) * 0.17 * amp
+        p.headPitch += -0.06 * amp + sin(a * 2 + 0.4) * 0.05 * amp
+        p.roll += sin(a - 0.7) * 0.10 * amp
+        p.earBack = max(p.earBack, 0.45 * amp)
+        p.dizzy = max(p.dizzy, smooth(0.25, 0.7, dose))
+        p.eyeOpen = min(p.eyeOpen, 1 - 0.25 * amp)
+        p.tailPitch = lerp(p.tailPitch, 0.20, amp * 0.8)
+        p.tailYaw += -sin(a - 0.7) * 0.35 * amp
     }
 }

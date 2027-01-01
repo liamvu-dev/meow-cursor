@@ -28,7 +28,7 @@ enum PanelMotion {
             PanelAction(mode: .roll, length: 1.8, still: 0.80, yaw: deg(-62)),
             PanelAction(mode: .meow, length: 0.9, still: 0.4, yaw: deg(-65)),
             PanelAction(mode: .purr, length: 2.1, still: 0.3, yaw: deg(-110)),
-            PanelAction(mode: .dizzy, length: 2.7, still: 1.3, yaw: deg(-120)),
+            PanelAction(mode: .dizzy, length: 5.0, still: 1.8, yaw: deg(-120)),
             PanelAction(mode: .load, length: 3.2, still: 0.1, yaw: deg(-80)),
         ]),
         Row(id: "idle", actions: [

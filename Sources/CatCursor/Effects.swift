@@ -148,11 +148,11 @@ enum Effects {
     private static func stars(_ ctx: CGContext, _ t: CGFloat, _ head: CGPoint, _ s: CGFloat) {
         let n = 4, grow = pop(t, 0.3)
         let cy = max(head.y + s * 0.30, s * 0.70)   // 倒在地上時改繞在身體上方，不蓋住貓
-        let all = (0..<n).map { i -> (CGFloat, Int) in (t * 4.6 + CGFloat(i) * 2 * .pi / CGFloat(n), i) }.sorted { sin($0.0) > sin($1.0) }
+        let all = (0..<n).map { i -> (CGFloat, Int) in (t * 2.2 + CGFloat(i) * 2 * .pi / CGFloat(n), i) }.sorted { sin($0.0) > sin($1.0) }
         for (a, i) in all {
             let depth = sin(a)   // 1 在後、-1 在前
             sticker(ctx, star, at: CGPoint(x: head.x + cos(a) * s * 0.44, y: cy + depth * s * 0.13),
-                    size: s * (0.205 - 0.055 * depth) * grow, rot: sin(t * 5 + CGFloat(i)) * 0.3, i % 2 == 0 ? 0xFFC93C : 0xFFE07A, alpha: 1)
+                    size: s * (0.205 - 0.055 * depth) * grow, rot: sin(t * 2.2 + CGFloat(i)) * 0.3, i % 2 == 0 ? 0xFFC93C : 0xFFE07A, alpha: 1)
         }
     }
 

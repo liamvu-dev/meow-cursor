@@ -875,3 +875,54 @@ higher one -- that is the inertia criterion 4 asks for. Swift +
 web mirrored; all six web suites pass. CI run 44 (`03a3179`):
 build + universal slices green, harness only the 12 known
 touch NGs, coat render-checks SKIP on the GPU-less runner.
+
+## Dizzy recovery phased + dose (2027-01-01 17:54, user report)
+
+User: circling the mouse continuously makes the cat dizzy, and
+"the animation after that is a bit fast, not very realistic".
+Baseline measured on web Brain: the pose spun two full turns in
+0.65 s, head roll shook at ~3.2 Hz (sin 20t), the fall took
+0.55-0.80 s, get-up 2.3-2.6 s, and exit was a fixed ~2.44 s
+after the stimulus stopped whatever the dose (2 s vs 10 s of
+violent shake identical). Worse, a pure circle (r 90 pt,
+1.5-2 Hz) never triggered dizzy at all: the horizontal shake
+detector's travelY gate rejects it; only an ellipse got through.
+
+Redesign (Swift + web mirrored): Brain owns a dose 0...1, a phase
+timeline and an integrated wobble phase. Fast circling is
+detected by accumulating pointer bearing around the root
+(0.55-3.4 u annulus, bearing rate > 3.6 rad/s, two revolutions;
+slow play circles <= 2.5 rad/s never qualify -- raw pointer
+velocity is used for the radial gate because the smoothed chase
+feedforward lags ~90 degrees at circling frequency and reads as
+pure radial, measured ratio ~0.9). Violent shake feeds dose via
+detector intensity. While the stimulus continues the phase holds
+at the peak (1.25) and dose grows; after it stops, recovery runs
+3.0 + 1.5*dose seconds. Pose: onset brake/slide with head lagging
+the circling direction, ears droop, spiral eyes; peak slow
+figure-eight head wobble (0.62 Hz decaying to 0.30 Hz across
+recovery, amplitude decaying too), body sway with weight shifts,
+stagger steps out to catch balance, tail low counterbalancing,
+slow dose-scaled sprawl (fall 0.85-1.75 s); recovery one slow
+head shake, slow blink, spiral fades, gaze refocuses late,
+get-up over ~0.8 s, tentative half-walk steps in the last
+0.85 s, then a walk->run speed ramp (0.9-1.6 s by dose) before
+normal chase. Stars orbit at 2.2 rad/s (was 4.6). Interruptions:
+click swats with a wobble overlay and a 0.35x press speed cap,
+dizzy keeps recovering underneath; a far pointer no longer
+cancels recovery; re-circling during recovery re-extends dose
+and eases the phase back to peak. Purr unchanged and distinct.
+
+Measured (`test_dizzy.js`, circle r 90 pt 1.5 Hz, then pointer
+far): entry 1.38 s; post-stop dizzy exit 3.47 / 4.18 / 4.49 s
+for 2 / 5 / 10 s of circling (dose 0.31 / 0.79 / 1.0); peak
+head-wobble ~0.67 Hz measured, recovery ~0.33 Hz with amplitude
+down (0.145 -> 0.093 rad brief, 0.102 -> 0.090 at 5 s); full
+chase speed only at 4.41 / 5.35 / 5.77 s after stopping (exit +
+ramp, no snap); speed cap 6.2 kept. Click at peak: paw swats,
+overlay present, exit still 3.71 s post-stop. Re-circle during
+recovery extends exit to 4.07 s after the second stop. Gentle
+shake still purrs, slow circle w 2.5 never dizzy. Suites:
+dizzy/stationary/gaze/circle/roll/web-motion pass; click-drag
+has one pre-existing borderline (clickRepeat segment 1.32x vs
+1.30x bound, dizzy dose 0 in that scenario, unrelated).

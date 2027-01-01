@@ -175,7 +175,7 @@ enum Preview {
             ("滾動", { var c = ctx(); c.spin = $0 * tau; return Anim.roll(c) }),
             ("音量", { Anim.meow(ctx(), t: $0 * 0.8) }),
             ("輕晃", { Anim.purr(ctx(), t: $0 * 2.1) }),
-            ("大力晃", { Anim.dizzy(ctx(), t: $0 * 2.7) }),
+            ("大力晃", { Anim.dizzy(ctx(), t: $0 * 5.0) }),
             ("坐", { var c = ctx(); c.time = $0 * 6; return Anim.sit(c) }),
             ("理毛", { Anim.groom(ctx(), t: $0 * 3) }),
             ("趴", { var c = ctx(); c.time = $0 * 4; return Anim.lie(c) }),
