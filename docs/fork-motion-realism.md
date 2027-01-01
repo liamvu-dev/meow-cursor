@@ -745,3 +745,22 @@ slip 7/7; 13 NG = 12 touch + 1 guard flake, guard 9/9 in runs
 35-38). The guard timing test now runs sequentially in
 scripts/check.sh instead of competing with 10 parallel behavior
 checks on the CI runner; no threshold changed.
+
+## Tight-circle stepTurn dwell (2027-01-01 13:27 session)
+
+Research: cats stabilise paw position in early/terminal swing and
+plan placements in advance rather than correcting mid-swing
+(Beloozerova et al. 2014, J Neurophysiol 112:1376-1391,
+https://pmc.ncbi.nlm.nih.gov/articles/PMC4137248/) -- a planted
+stepping turn should commit to its steps instead of toggling back
+to translation the moment the bearing error dips.
+
+Measured (web Brain, stance-paw slip u/s, bearing err rad):
+exit bearing 0.20 -> 0.15 rad gave r0.8 w1 slip 0.048->0.044,
+r1.5 w1.2 0.071->0.039, r0.8 w2.5 0.006->0 (toggles 8->0),
+bearing err unchanged in those three. Trade-off: r1.5 w2.5 body
+bearing err 0.234->0.394 with slip still ~0.001 (head/eyes still
+track; body lags more while planted). Exit 0.18 kept r1.5 w2.5
+err but made r0.8 w1 slip worse (0.067); 0.10 also made r0.8
+worse (0.061). One parameter tuned, Swift + web mirrored; all
+6 web suites pass. Mac feel unverified (Linux).

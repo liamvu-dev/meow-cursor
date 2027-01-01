@@ -902,13 +902,18 @@ final class Brain {
             ? simd_dot(pointerVel, pointerGround) / Double(pointerDist) : 0
         let radial = radialRaw > 0.7 * simd_length(pointerVel) ? radialRaw : 0
         if stepTurn {
+            // Exit bearing 0.15 rad (was 0.20, 2027-01-01): a
+            // slightly longer planted dwell cut stance slip on
+            // tight circles (web Brain r0.8 w1 0.048->0.044,
+            // r1.5 w1.2 0.071->0.039, r0.8 w2.5 0.006->0 u/s)
+            // with bearing error unchanged; 0.10 made r0.8 worse.
             // Exit on pointer distance, not goal distance: the goal
             // offset rotates with yaw, so goalDist jumps past any
             // threshold mid-turn and dumped the cat into a 3.6 rad/s
             // spin-in-place (measured paw teleports on replant).
             if press != nil || playing != nil || anchored || settled
                 || !(mode == .move || mode == .meow)
-                || (pointerDist > 2.7 && dist > 1.9) || abs(pointerErr) < 0.20
+                || (pointerDist > 2.7 && dist > 1.9) || abs(pointerErr) < 0.15
                 || radial > 2.0 {
                 stepTurn = false
             }
