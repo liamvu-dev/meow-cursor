@@ -35,7 +35,7 @@ final class Brain {
         static let maxRun: Double = 6.2     // units/s, hard cap (539 pt/s at scale 87)
         static let maxPress: Double = 7.0   // pounce toward a click, still finite
         static let maxDrag: Double = 5.4
-        static let accel: Double = 12       // units/s^2
+        static let accel: Double = 14       // units/s^2
         static let brake: Double = 16
         static let jerk: Double = 90        // units/s^3, acceleration continuity
         static let steerTau = 0.12

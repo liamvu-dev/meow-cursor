@@ -104,7 +104,7 @@ screen motion is compressed by sin(27°) ≈ 0.45, the camera pitch).
 | Max run | 6.2 u/s (539 pt/s), hard cap | Fixed own speed; matches gait frequency cap at leg 0.5 |
 | Max press/pounce | 7.0 u/s | Click chase is a pounce, still finite |
 | Max drag | 5.4 u/s grip, 6.2 slipped | Pushing the yarn ball is loaded locomotion; grip slips when pointer far/fast, cat chases and re-grips. Contact coupling (2027-01-01): goal uses the live pointer + full pointer-velocity feedforward, not the visual perception delay/low-pass -- tactile/proprioceptive feedback is faster than vision (Ghez & Vicario 1978). Yaw steers to the goal like move (velocity-following yaw never turned the nonholonomic body; measured stuck at -45deg, paw-ball 124pt at 80pt/s) and there is no back-view clamp while dragging (diagonal-up goal bearing ~65deg vs 30deg clamp, paw-ball 112pt at 80pt/s). Steady grip measured (web Brain, scale 58, last 0.5s of 6s drag): 80pt/s all directions paw-ball 9.0-13.2pt, 300pt/s horizontal 10.0-10.3pt, threshold ball+4=15.6pt; ground speeds above 6.2 u/s slip/chase at cap, never teleport. Drag yaw goal threshold lowered 0.35→0.12 (2027-01-01 10:27): at scale 91 a straight down-screen 80pt/s drag settled 0.33u sideways inside the 0.35 deadband (root drifted +30pt, yaw locked to velocity, paw-ball mean 24.7pt web / 26.0pt CI harness run 36-37, threshold 22.2pt); paw-pad cutaneous feedback regulates lateral balance continuously in real cats (J Exp Biol 2019, jeb198648), so with paws on the ball the body keeps steering to the goal down to 0.12u. After: scale 91 paw-ball 80pt/s all directions 8.7-16.4pt, scale 58 5.6-9.7pt, 300pt/s horizontal/diagonal within cap 14.0-16.0pt, steady yaw step ~0deg/frame, max speed unchanged under caps |
-| Acceleration | 12 u/s² | 0→run in ~0.6 s with jerk limit |
+| Acceleration | 14 u/s² | 0→run in ~0.62 s from first move with jerk limit (raised 12→14 on 2027-01-01, see start-from-rest section) |
 | Brake | 16 u/s² | Stop from run ≈ 0.4 s / ≈ 1.2 u, plus settle |
 | Jerk | 90 u/s³ | Acceleration continuity, no speed-graph corners |
 | Steering τ | 0.12 s | desired−velocity steering, clamped by accel/brake |
@@ -764,3 +764,33 @@ track; body lags more while planted). Exit 0.18 kept r1.5 w2.5
 err but made r0.8 w1 slip worse (0.067); 0.10 also made r0.8
 worse (0.061). One parameter tuned, Swift + web mirrored; all
 6 web suites pass. Mac feel unverified (Linux).
+
+## Start-from-rest re-test (2027-01-01 14:27 session)
+
+Research: sprint-start acceleration in quadrupeds averages
+7.4±0.39 m/s² over the first second, closer to the ~1 g gravity
+limit than bipeds (Brooks 2024, SMU dissertation,
+https://scholar.smu.edu/simmons_dapw_etds/2). For a ~0.45 m cat
+that is ~16 body-lengths/s²; the fork's 12 u/s² (≈5.4 m/s²
+equivalent) was well under a real quadruped launch.
+
+Measured (web Brain, settled cat, pointer jump; criteria 3):
+first move +0.100 s (perception + low-pass), crouch peaks 0.58
+while accelerating (crouch is still ~0 at first move and peaks
+at ~2 u/s, so it reads as load-then-launch rather than a held
+anticipation pose — noted, not changed this session). At accel
+12: 0→walk 2.4 u/s at 0.342 s, 0→6.0 u/s at 0.767 s. One
+parameter tuned, accel 12→14 (Swift + web): 0→walk 0.317 s,
+0→6.0 0.717 s, max speed still capped 6.2, jerk still capped 90
+(the >90 jerk samples are the settle snap accel→0 at v=0,
+invisible). Accel 16 was faster again (0.308/0.683) but left
+less margin under the quadruped mean for a chibi cat; the
+anticipation cap ramp (0.16 s) does not bind early speed, so
+shortening it changed nothing. Side effects checked: all 6 web
+suites pass, sudden-stop/flick/zigzag/tight-circle unchanged in
+character (slip r0.8 w1 0.054 out-of-step, r1.5 w1.2 0.044),
+touch replica worst 80.2→75.9 pt (still the open lag trade-off).
+CI run 41 (`6fb33d5`) confirmed the previous session's stepTurn
+dwell on Swift: slip 7/7 both sizes, only the 12 touch NGs
+remain. Mac feel unverified (Linux).
+
