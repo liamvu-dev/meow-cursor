@@ -13,8 +13,13 @@ swiftc -O "${src[@]}" $S/Settings.swift scripts/check/coat/main.swift -o "$out/c
 swiftc -O $S/DesktopGuard.swift scripts/check/guard/main.swift -o "$out/guard" & g=$!
 swiftc -O $S/DesktopVideo.swift $S/DesktopRemote.swift scripts/check/signals/main.swift -o "$out/signals" & v=$!
 wait $a; wait $b; wait $g; wait $v
-# 卡死保護：真的卡住要會結束，沒卡住不能誤判。跟下面的檢查同時跑
-{ "$out/guard" > "$out/guard.txt" 2>&1 || echo "NG 卡死保護檢查中途停掉" >> "$out/guard.txt"; } & guard=$!
+# 卡死保護：真的卡住要會結束，沒卡住不能誤判。
+# 單獨先跑，不跟下面的檢查同時跑：它量的是主執行緒回應時間
+# （interval 0.1s × limit 5，反覆卡 0.3s 不能誤判），跟 10 個
+# 行為檢查擠在 CI runner 上時主執行緒被餓超過 0.2s 就會誤判
+# （run 39 首次出現，run 35-38 都是 9 項全過）。順序跑不放寬
+# 任何門檻，只是拿掉 CPU 競爭這個變數。
+"$out/guard" > "$out/guard.txt" 2>&1 || echo "NG 卡死保護檢查中途停掉" >> "$out/guard.txt"
 # 全螢幕看影片、遠端控制的判斷
 "$out/signals" > "$out/signals.txt" 2>&1 || echo "NG 影片與遠端判斷檢查中途停掉" >> "$out/signals.txt"
 # 新增貓、改毛色、還原；只寫暫存資料夾，不碰使用者的貓和設定
@@ -42,7 +47,6 @@ for s in "${shapes[@]}"; do for z in ${SIZES:-58 91}; do
     for k in "${items[@]}"; do ng "$out/$k-$s-$z.txt" "$k $s $z"; done
     grep -E '^   (超過上限|朝向沒對準)' "$out/slip-$s-$z.txt" || true
 done; done
-wait $guard
 echo "[卡死保護] $(grep -c '^OK' "$out/guard.txt") 項通過"; ng "$out/guard.txt" guard
 echo "[影片與遠端判斷] $(grep -c '^OK' "$out/signals.txt") 項通過"; ng "$out/signals.txt" signals
 echo "沒過 ${bad} 項，其中已知 ${old} 項"

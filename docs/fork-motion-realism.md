@@ -697,3 +697,51 @@ up-right at sizes 58 and 91 (inside 2.9-3.6), turned
 (sin yaw < -0.7) by 3.30-3.58 s, still standing before sit
 at 4.02 s, max yaw rate 4.6 rad/s. All six web suites pass
 (gaze sampling windows moved past the deliberate turn-back).
+
+### Touch scenario decomposition (2027-01-01 12:27 session)
+
+Research: trained cats' paw response latency to a visual target
+perturbation is 50-70 ms to first force change (Ghez & Vicario,
+Exp Brain Res 33:173-189, 1978) -- the strike itself is fast, but
+that is latency from an already-positioned paw, not travel time
+for the whole body to arrive. The fork's paw strike peaks ~167 ms
+after a 1-frame click in the replica below, which is the same
+order once blend/strike travel is included; the touch miss is
+not strike latency.
+
+Measured on the web Brain (measure_touch.js, exact harness
+geometry: pointer 160 pt in 0.5 s, rest 0.4 s, 1-frame click,
+0.5 s window; sizes 58/91, 30/60/120 Hz, both paws, 12
+directions): worst paw distance 80.2 pt (58, 30 Hz, left,
+150 deg), matching CI run 39's touch NGs (59-75 pt). At click
+time the root is still 55-125 pt from the pointer and goalDist
+is 0.3-3.2 u depending on direction -- the cat is mid-chase or
+mid-turn, not settled beside the pointer, so no paw strike can
+close the gap inside the window. Worst direction 150 deg
+(up-left, goal behind the -45 deg rest yaw): speed at click is
+exactly 0 at every size/Hz, goalDist 1.65-2.04 u; the cat is
+still in its stepping turn (yaw -45 -> ~86 deg by click time at
+30 Hz, pointerErr still 45 deg). stepTurn toggles on/off on
+alternate frames there (exit: pointerDist > 2.7 and dist > 1.9;
+re-enter next frame: speed < 0.35 and dist > 0.8), but yaw rate
+stays ~3.1 rad/s either way and forward drive is 0 while the
+goal is behind (align < 0), so the root stays planted until the
+body comes around -- a real 180-degree turn, just slower than
+the upstream harness's instant-follow assumption. The goal
+offset also rotates with yaw (offset table y -0.15 -> +1.14 u
+from front to back yaw), so the chase goal itself moves ~1.3 u
+during the turn.
+
+Variants tried on a /tmp copy of the web Brain, none improved
+the worst case: stepTurn exit pointerErr 0.20 -> 0.35/0.55
+(still 80.2 pt), stepTurn entry cap dist < 1.6 (80.4 pt). No
+parameter tuned: the remaining touch gap is the structural
+lag trade-off (speed cap + turn time + rotating clearance
+offset), and the open decision stays with the user -- keep the
+lag and adjust the harness expectation for the fork, or trade
+realism for faster arrival. CI run 39 also confirmed the
+lookAway fix (react 35 -> 37 pass at both sizes, drag 19/19,
+slip 7/7; 13 NG = 12 touch + 1 guard flake, guard 9/9 in runs
+35-38). The guard timing test now runs sequentially in
+scripts/check.sh instead of competing with 10 parallel behavior
+checks on the CI runner; no threshold changed.
