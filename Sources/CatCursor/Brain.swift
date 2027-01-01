@@ -183,8 +183,10 @@ final class Brain {
     }
 
     func update(_ f: InputFrame) -> CatFrame {
-        // 髒資料一律擋在門口，後面就不用再檢查
-        let raw = f.dt.isFinite ? min(max(f.dt, 0), 1) : 0, dt = min(raw, 0.1), step = Double(raw)
+        // 髒資料一律擋在門口，後面就不用再檢查。dt 上限 0.1 秒在這裡就夾好
+        // (Desktop/網頁也夾，但 Brain 自己守約): follow 用 raw 積分、yaw/mode 用
+        // dt, raw 若放到 1 秒, 卡頓一幀貓會跳 6u 而身體只轉 0.1 秒份, 兩個時鐘不一致
+        let raw = f.dt.isFinite ? min(max(f.dt, 0), 0.1) : 0, dt = raw, step = Double(raw)
         var now = D2(Double(f.pointer.x), Double(f.pointer.y))
         if !(now.x.isFinite && now.y.isFinite) { now = pointer }
         let unit = Double(max(scale.isFinite ? scale : 58, 1))

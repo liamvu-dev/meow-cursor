@@ -1016,3 +1016,37 @@ dizzy, click/re-trigger/purr cases pass (`test_dizzy.js` timings
 updated to the sustained-circle entry). Mac feel unverified: if the
 user circles to make the cat dizzy and 2.7 s feels long, the lever is
 this threshold, traded against normal-use false triggers.
+
+## Frame-rate independence + dropped-frame clamp (2027-01-01 22:20 session)
+
+Research: variable-dt integration makes behaviour frame-rate dependent
+and a single long frame one large unstable step; the standard defence
+is a fixed/semi-fixed timestep with the frame time clamped, trading
+simulated time (brief slow motion) for stability after a stall
+(Gaffer on Games, "Fix Your Timestep!",
+https://gafferongames.com/post/fix_your_timestep/).
+
+Measured on the real web Brain (`measure_framerate.js`, scale 87,
+10u flick east then hold): 15/30/60/120/240 Hz and jittered
+30/120 Hz / 20-90 Hz all cap at 6.20 u/s and settle at
+3.67-3.77 s -- frame-rate independence already holds in the normal
+range. But a single dropped frame fed straight to the Brain
+teleported the root: spike 0.25/0.5/1.0 s mid-run moved it
+1.50/3.05/6.14 u in one rendered frame, because `follow()` integrated
+`raw` (clamped only at 1 s) while yaw/mode/gaze used `dt` clamped at
+0.1 s -- locomotion ran on one clock, the body on another (reversal
+spike: velocity braked 2.37 -> 0.00 u/s inside the frame while yaw
+advanced only 18 deg). Both production callers already clamp dt to
+0.1 s (Desktop.swift display-link step, web rAF loop), so this was
+unreachable in the shipped paths, but the Brain's own door did not
+enforce the contract its internals assume.
+
+Fix (one mechanism, Swift + web): clamp `raw` to 0.1 s at the Brain
+door, `dt = raw`. No behaviour change for dt <= 0.1 s (every
+production/harness frame). After: spikes of any length move the root
+exactly one 0.1 s step (0.589 u at run speed, same as the 0.1 s
+spike before), settle time slips by the clamped excess (spike 1.0 s:
+3.62 -> 4.62 s wall), max speed/yaw caps unchanged, and the
+motion/stationary/circle/gaze/roll/click-drag/dizzy web suites show
+no FAIL. Mac feel unverified, but production dt was already clamped
+upstream, so no visible change is expected there.
