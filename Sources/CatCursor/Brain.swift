@@ -135,6 +135,7 @@ final class Brain {
     // MARK: 計時
     private var clock: Double = 0
     private var stillPoint = D2(0, 0), idle: Double = 0, rest: Double = 0
+    private var awayT: Double = 0, moveConfirmed = false
     private var busyT: Double = 0
     private var nextBlink: Double = 2, blinkT: Double = 1, seed: UInt64 = 7
 
@@ -204,7 +205,8 @@ final class Brain {
         updateShake(moved, dt, unit)
         if f.volumeChanged, press == nil { wake(); if (meowT ?? 1) > 0.4 { meowT = 0; if mode == .meow { restart(0.08) } } }
         updatePlay(dt)
-        updateWakeTrigger(modeBefore, moved, stimulus: f.scroll != 0 || f.volumeChanged, dt)
+        updateWakeTrigger(modeBefore, moved, stimulus: f.scroll != 0 || f.volumeChanged || moveConfirmed, dt)
+        moveConfirmed = false
 
         // ---- 選模式，換了就記下差值 ----
         let next = pickMode()
@@ -278,9 +280,23 @@ final class Brain {
     private func wake() { idle = 0; rest = 0 }
 
     private func updateIdle(_ dt: Double, busy: Bool) {
-        if simd_distance(pointer, stillPoint) > stillRadius {
-            stillPoint = pointer; wake()
-        } else { idle += dt; rest += dt }
+        // Hand tremor is 8-12 Hz and a parked cursor still wobbles a
+        // few pt: resetting idle on every excursion past stillRadius
+        // meant jitter >= ~4 pt kept the cat in .move forever (never
+        // sit/sleep, renderer never throttles; measured 2027-01-02).
+        // A departure only counts once the pointer stays away for
+        // 0.18 s (tremor excursions last <= ~0.08 s) or jumps > 24 pt
+        // at once. moveConfirmed lets a small move-and-stop still
+        // trigger the wake sequence even though `moved` is 0 by the
+        // time the departure confirms.
+        let away = simd_distance(pointer, stillPoint)
+        if away > stillRadius {
+            awayT += dt
+            if awayT >= 0.18 || away > 24 {
+                if idle >= 0.18 { moveConfirmed = true }
+                stillPoint = pointer; wake(); awayT = 0
+            } else { idle += dt; rest += dt }
+        } else { awayT = 0; idle += dt; rest += dt }
         busyT = busy ? busyT + dt : 0
         if busy || !restEnabled { rest = 0 }
     }

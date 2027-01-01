@@ -1226,3 +1226,26 @@ Swift + web. Sustained tight circling is unaffected (root-centred
 r=0.5u at 5 rad/s still dizzies at 4.9 s), false-trigger replica
 (40 min, sizes 58/91) still 0 wrong, web suites 7/7 0 FAIL.
 Not yet verified on a real Mac / CI.
+
+## Hand tremor / micro-jitter (2027-01-02 03:20 session)
+
+Physiological hand tremor is 8-12 Hz, low amplitude, and never
+switches off: a parked human cursor still wobbles a pixel or two
+(Elble 1998 overview; mouse-path tremor analyses). Measured (web
+Brain, 120 Hz, scale 87, `measure_jitter.js`): sinusoidal pointer
+jitter around the settle point. The body never churned (root RMS
+<= 0.004u, max speed <= 0.08 u/s, yaw churn ~0 at amp <= 0.1u), but
+amp >= 0.05u (4.4 pt > stillRadius 3 pt) reset the idle clock on
+every excursion, so the cat stayed in .move forever -- never
+sit/groom/sleep, renderer never throttles -- for as long as the
+hand rested on the mouse. Fix (Swift + web): a departure from
+stillPoint only counts once the pointer stays away 0.18 s
+continuously (tremor excursions last <= ~0.08 s) or jumps > 24 pt
+at once; a confirmed small move-and-stop still triggers the wake
+sequence via moveConfirmed. After: amp 0.05u at 6/10 Hz sits and
+grooms exactly like a still pointer; amp 0.1u sits; amp 0.2u
+(17 pt, a deliberate wiggle) stays alert. Wake from sleep on a
+6-20 pt move-and-stop: stretch at ~0.48 s (vs 0.32 s for 40 pt),
+sequence intact. Web suites 7/7 0 FAIL, false-trigger replica 0
+wrong at sizes 58/91. CI run 64 (`7da0d1f`) success.
+Not yet verified on a real Mac.
