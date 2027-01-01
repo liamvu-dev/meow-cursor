@@ -1297,6 +1297,7 @@ final class Brain {
             let dl = simd_length(da), maxDa = Motion.jerk * h
             if dl > maxDa { da *= maxDa / dl }
             accel += da
+            let velBefore = vel
             let sp0 = simd_length(vel)
             vel += accel * h
             if (mode == .move || mode == .meow || mode == .pawL || mode == .pawR || mode == .drag || mode == .roll || mode == .dizzy) && !anchored {
@@ -1308,6 +1309,16 @@ final class Brain {
                 let lat = simd_dot(vel, left) * exp(-h / 0.04)
                 vel = facing * along + left * lat
             }
+            // One ground-force budget: steering and lateral friction
+            // share the accel/brake cap, so total |dv| in a substep
+            // never exceeds aMax*h. Measured 2027-01-01 (pointer
+            // warp behind a running cat): friction stacked on full
+            // braking gave |accel| 19.1 u/s^2 vs the 16 brake cap;
+            // real lateral ground-reaction force is friction-limited
+            // and cannot add on top of maximum braking.
+            let dv = vel - velBefore
+            let dvl = simd_length(dv), dvMax = aMax * h
+            if dvl > dvMax { vel = velBefore + dv * (dvMax / dvl) }
             let sp = simd_length(vel), hard = max(hardCap, sp0)
             if sp > hard { vel *= hard / sp }
             if cap == 0, simd_length(vel) < 0.005 { vel = D2(0, 0); accel = D2(0, 0) }

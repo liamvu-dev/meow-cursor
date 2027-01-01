@@ -1050,3 +1050,32 @@ spike before), settle time slips by the clamped excess (spike 1.0 s:
 motion/stationary/circle/gaze/roll/click-drag/dizzy web suites show
 no FAIL. Mac feel unverified, but production dt was already clamped
 upstream, so no visible change is expected there.
+
+## Pointer warp / teleport + ground-force budget (2027-01-01 22:50 session)
+
+Research: in cats a gaze shift to a displaced visual target is eye
+first, head following (~30 ms later, Roucoux et al. 1980,
+https://pubmed.ncbi.nlm.nih.gov/7381790/; Guitton et al. 1990) --
+the body never teleports with the target, it reorients and travels
+under its own caps. A single cursor warp (multi-monitor jump, app
+warping the pointer) should read the same way.
+
+Measured on the web Brain (`measure_warp.js`, scale 87, 120 Hz):
+single warps of 2-15 u from settled, asleep, on-body anchor and
+mid-run all keep max speed at the 6.2 u/s cap, root step <=0.052 u
+per frame, yaw rate <=4.6 rad/s, pointer-velocity feedforward
+capped at 5.0 u/s, no purr/dizzy false trigger; asleep warp still
+runs lift+stretch (first move 1.27 s). Repeated alternating warps
+(+-10 u every 0.3 s) do trigger dizzy -- indistinguishable from a
+fast shake in pointer samples, left as designed.
+
+One flaw: warping behind a cat running at cap gave |accel|
+19.1 u/s^2, above the 16 brake cap (criterion 14). Lateral ground
+friction (tau 0.04 s) stacked on top of full steering braking;
+raising the friction tau only traded lateral velocity for the same
+product (18.2 at tau 0.14). Real lateral ground-reaction force is
+friction-limited and shares one force budget with braking. Fix
+(Swift + web): clamp total velocity change per substep to
+aMax*h after steering + friction. After: reversal/warp-storm max
+|accel| exactly 16.0, flick max 14.3 (accel cap), endpoints and
+circle lateral velocity (r=6 mean 0.077 u/s) unchanged.
