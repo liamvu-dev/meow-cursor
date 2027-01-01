@@ -90,6 +90,7 @@ final class Brain {
     private var anchorPointer: D2?
     private var anchorOrigin: D2? // pointer pos where anchor engaged (retreat travel limit)
     private var anchorYaw: Float = 0
+    private var anchorFast = false // anchor engaged mid-brake (overshoot), not on a settled cat
     private var settled = false
     // Ground-contact turning (user 2026-12-31: circling the cursor
     // felt like turning while being dragged, feet off the ground).
@@ -1207,10 +1208,10 @@ final class Brain {
                 // must turn and follow, not re-anchor and back up
                 // another stretch while the pointer keeps pushing
                 // through (web mirror identical).
-                anchorPointer = pointer; anchorYaw = yaw; settled = false
+                anchorPointer = pointer; anchorYaw = yaw; settled = false; anchorFast = anchorFast || speed > 1.2
                 anchorOrigin = pointer
             } else if simd_length(pointerVel) < 0.2, dist < 1.2 {
-                anchorPointer = pointer
+                anchorPointer = pointer; anchorFast = anchorFast || speed > 1.2
                 anchorOrigin = pointer
                 anchorYaw = dist > 0.10 ? Float(atan2(goalDelta.y, goalDelta.x)) : yaw
                 // Anchor must not teleport the goal: when the cat
@@ -1236,7 +1237,7 @@ final class Brain {
             let pressFar = press != nil && dist > 0.8
             if (!insideBody && pointerMoved > max(6, unit * 0.07)) || pressFar || dragging
                 || simd_length(pointerVel) > 2.5 {
-                anchorPointer = nil; anchorOrigin = nil; settled = false
+                anchorPointer = nil; anchorOrigin = nil; settled = false; anchorFast = false
             } else {
                 goal = anchor - offset(anchorYaw) * unit
                 goalDelta = groundDelta(goal - root, unit)
@@ -1276,9 +1277,21 @@ final class Brain {
                 // 2.4 u/s reads wrong. Measured web Brain hard-brake
                 // (pointer 0.7u ahead of a run): backing 2.10u at
                 // -2.37 u/s -> 0u backing, settle 2.15 -> 2.38 s,
-                // path 4.26 -> 3.40u; pointer-on-body retreat
-                // (insideBody) and small adjustments keep backing.
-                if !insideBody, press == nil, dist > 0.85,
+                // path 4.26 -> 3.40u; small adjustments keep
+                // backing. No insideBody exclusion: a cat that sails
+                // past a just-released drag target has the pointer
+                // inside body clearance precisely because it
+                // overshot, and excluding that case backed it up
+                // 1.34u at walk cap (measured web Brain 2027-01-02
+                // drag-release 5.4 u/s: backing 1.34 -> 0.39u,
+                // settles on the far side facing the pointer); a
+                // genuine on-body retreat goal stays <=0.85u behind
+                // the facing, so it still backs away. anchorFast
+                // (anchor engaged while still moving >1.2 u/s, i.e.
+                // mid-brake after an overshoot) distinguishes that
+                // from a pointer teleported onto a settled cat,
+                // which keeps the old retreat behaviour.
+                if !insideBody || anchorFast, press == nil, dist > 0.85,
                    simd_dot(goalDelta / dist,
                             D2(Double(cos(yaw)), Double(sin(yaw)))) < -0.5 {
                     anchorPointer = nil; anchorOrigin = nil; settled = false

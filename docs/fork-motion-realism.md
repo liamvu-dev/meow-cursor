@@ -148,6 +148,13 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
    0→run ≈ 0.6 s, acceleration graph continuous (jerk cap).
 4. Stop from run: ≈ 0.4 s braking, ≤ ~1.3 u stopping distance,
    settle overshoot in lean/tail, no orbiting around goal.
+   Drag-release (2027-01-02): letting go of a fast drag whose target
+   stops dead sails the cat past the pointer; it must turn and
+   settle on the far side facing the pointer, not moonwalk back
+   (backing 1.34 u at walk cap before the anchorFast overshoot-turn
+   fix, 0.39 u after, drag 5.4 u/s web Brain; forelimbs do most
+   braking/energy absorption in real cats, bioRxiv
+   2024.07.11.603106, so a long backward return reads wrong).
 5. Wake from sleep: no locomotion during lift+stretch, first steps
    at walk cap, full speed only after ramp. The stimulus still reads
    in the first frame (ears perk/twitch, eyes open, head lifts and
