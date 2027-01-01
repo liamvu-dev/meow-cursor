@@ -609,3 +609,17 @@ geometry): up/up-left/up-right back at 2.93-3.02 s, turned
 still throughout (only yaw turns once). Harness sleep check now
 asserts the fork wake lift (sleep pose first, active) instead of
 upstream instant .move.
+
+### Zigzag / wiggle around the cat (2027-01-01)
+
+Web Brain, scale 87, 120 Hz, 7 s after 1 s settle
+(measure_zigzag.js): triangle zigzag +-1.2 u, period 0.8 s at
+x=0.8 u -- max speed 1.25 u/s, max yaw rate 3.4 rad/s (stepping
+cap), max yaw step 1.62 deg/frame, velocity-heading turn
+<=2.77 rad/s, root path 1.62 u (watches, does not chase every
+swing). Fast wiggle +-0.6 u / 0.4 s: 0.83 u/s, yaw step 1.62
+deg. Orbit bait r=0.5 u at 1.5 Hz: 0.97 u/s, heading turn
+0.42 rad/s, no orbit. Pointer flipping above/below +-1.5 u
+every 0.5 s: max 3.15 u/s, yaw rate cap 4.6, yaw step
+2.2 deg/frame, zero yaw sign flips in all four. No instant
+direction flip, no V-sharp path; no parameter tuned.

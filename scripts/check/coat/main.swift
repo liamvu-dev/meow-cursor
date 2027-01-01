@@ -34,6 +34,12 @@ for t in CoatTemplates.all {
     }
     ok(dead.isEmpty, "\(t.name)：\(t.groups.count) 個開關都看得出差別" + (dead.isEmpty ? "" : "，除了 " + dead.joined(separator: "、")))
 }
+// Fork diag: CI annotations cap at 10, so summarise the render itself in
+// one line -- blank/transparent or single-colour shots on the runner would
+// explain every toggle reading 0 diff at once.
+do { let b = [UInt8](shot(t)); var opaque = 0, colours = Set<UInt32>()
+    for i in stride(from: 0, to: b.count, by: 4) { if b[i + 3] > 10 { opaque += 1 }; colours.insert(UInt32(b[i]) << 16 | UInt32(b[i + 1]) << 8 | UInt32(b[i + 2])) }
+    print("DIAG calico shot opaque=\(opaque)/\(b.count / 4) colours=\(colours.count) cachedCoats=\(r.cachedCoats)") }
 ok(r.cachedCoats <= 4, "畫過 \(CoatTemplates.all.count + base.count + 1) 隻貓之後，貼圖只留 \(r.cachedCoats) 隻")
 
 // 項圈和鈴鐺
