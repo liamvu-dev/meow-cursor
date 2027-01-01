@@ -690,7 +690,15 @@ final class Brain {
             // clamping yaw to 30 degrees made diagonal-up drags
             // unsteerable (goal bearing ~65 degrees, paw-ball 112pt
             // at only 80pt/s). Yaw rate/accel caps still apply.
-            if goalDist > 0.35 { target = goalBearing }
+            // Goal threshold is 0.12, not move's 0.35: with the paws
+            // on the ball, tactile feedback corrects lateral drift
+            // continuously (paw-pad cutaneous feedback regulates
+            // lateral balance, J Exp Biol 2019 jeb198648). At 0.35 a
+            // straight down-screen drag at scale 91 settled 0.33u
+            // sideways inside the deadband and never steered back
+            // (paw-ball 24.7pt vs 14.9pt at 0.12, web Brain; CI
+            // harness NG 26.0pt at scale 91, run 36/37).
+            if goalDist > 0.12 { target = goalBearing }
             else if speed > 0.3 { target = Float(atan2(vel.y, vel.x)) }
         case .move, .pawL, .pawR, .meow:
             if stepTurn {
