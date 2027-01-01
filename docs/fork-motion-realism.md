@@ -953,3 +953,32 @@ u/frame, suites motion 9 / stationary 25 / gaze 16 / circle 10 /
 roll 8 / dizzy 17 / click-drag 18 all pass. Margin under 1.30x is
 thin (chest lean moves the shoulder ~0.05u ahead of the clamp
 centre x); watch it if chest lean grows. Mac feel unverified.
+
+## False-trigger fix: orbit dose needs four revolutions (2027-01-01 20:27)
+
+CI runs 46-47 regressed the harness `false` suite (17 -> 16 pass per
+size): wrong counts tremor 2 / circle 11 / reading 2 / aim 20. Replica
+of the harness section on the web Brain (`measure_false.js`, Rng seed
+11, 40 min simulated normal use, sizes 58/91) reproduced it and showed
+every false segment was dizzy, never purr: the orbit detector added
+with the dizzy recovery triggered inside the suite's normal-use
+circles (r 74-132pt, 0.74-1.89 Hz, 2 s segments reach two bearing
+revolutions around an offset root), and the multi-second recovery
+then leaked into the following aim/tremor/reading segments, which is
+why those counts look unrelated. Before: size 58 wrong total 24
+(circle 8 / aim 12 / tremor 2 / reading 2), size 91 total 36 (circle
+11 / aim 21 / tremor 2 / reading 2, matching CI).
+
+Fix (one parameter, Swift + web): orbit entry threshold 4pi -> 8pi
+(four full revolutions). The suite's circles cap at 2 s x 2 Hz = four
+pointer revolutions in theory and accumulate less bearing around the
+root, so they no longer qualify; vestibular dose in a real cat also
+accumulates over several revolutions -- a brief circle is play, a
+sustained one is the stimulus. After: replica wrong = {} at both
+sizes. Intentional circling still works: r90pt at 1.5 Hz enters dizzy
+at 2.69 s, recovery 3.52 s post-stop after 3.5 s circling, 3.87 s
+after 5 s, 4.49 s after 10 s (dose-response kept), slow circle never
+dizzy, click/re-trigger/purr cases pass (`test_dizzy.js` timings
+updated to the sustained-circle entry). Mac feel unverified: if the
+user circles to make the cat dizzy and 2.7 s feels long, the lever is
+this threshold, traded against normal-use false triggers.

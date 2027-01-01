@@ -373,10 +373,17 @@ final class Brain {
 
     /// Fast circling around the cat: accumulate the pointer bearing
     /// around the root while it stays in a believable annulus and
-    /// moves mostly tangentially. Two full fast revolutions
-    /// (>= ~3.6 rad/s bearing rate, a 90pt circle at ~1.2 Hz+)
-    /// make the cat dizzy; the slow circles of normal play
-    /// (<= 2.5 rad/s in the circle/gaze suites) never qualify.
+    /// moves mostly tangentially. Four full fast revolutions
+    /// (>= ~3.6 rad/s bearing rate, a 90pt circle at ~1.2 Hz+
+    /// sustained ~2.7 s) make the cat dizzy; the slow circles of
+    /// normal play (<= 2.5 rad/s in the circle/gaze suites) never
+    /// qualify. Four, not two: the harness false-trigger suite's
+    /// normal-use circles (r 30-150pt, 0.5-2 Hz, 2 s) reached two
+    /// revolutions and made the cat dizzy during ordinary use,
+    /// and the recovery then leaked into the following aim /
+    /// tremor / reading segments (CI runs 46-47). Vestibular
+    /// dose accumulates over several revolutions in a real cat;
+    /// a brief circle is play, a sustained one is the stimulus.
     /// Returns true while the circling stimulus is present.
     private func updateOrbit(_ moved: D2, _ dt: Float, _ unit: Double) -> Bool {
         let delta = groundDelta(pointer - root, unit)
@@ -405,7 +412,7 @@ final class Brain {
         if circling {
             orbitAngle += dAng; orbitQuiet = 0
             let dir: Float = orbitAngle < 0 ? -1 : 1
-            if shakeMode != .dizzy, abs(orbitAngle) >= 4 * .pi {
+            if shakeMode != .dizzy, abs(orbitAngle) >= 8 * .pi {
                 startDizzy(dose: 0.22, dir: dir)
             }
             if shakeMode == .dizzy {
