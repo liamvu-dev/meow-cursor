@@ -174,8 +174,21 @@ if only == "all" || only == "react" {
     print("== 打斷與反應")
     var late: [String] = []
     for m in Mode.allCases where ![.move, .pawL].contains(m) { let q = Run(); q.go(0.3); q.b.play(m); q.go(0.7)
-        var t = 0.0, at = -1.0; q.go(0.4, { _, f in f.left = true }, each: { o, _ in if o.mode == .pawL, at < 0 { at = t }; t += 1 / 60 }); if at != 0 { late.append("\(m) \(at)") } }
-    check(late.isEmpty, "任何動作中點擊都在當下那一幀反應 \(late)")
+        // Fork wake spec (docs/fork-motion-realism.md): from lie/sleep
+        // the paw queues behind lift+stretch -- first-frame reaction
+        // is ears/eyes/head, paw lands after the stretch (~0.85 s lie,
+        // ~1.15 s sleep). Every other mode keeps paw-in-first-frame.
+        let before = q.out
+        var t = 0.0, at = -1.0, react = false
+        q.go([.lie, .sleep].contains(m) ? 1.6 : 0.4, { _, f in f.left = true }, each: { o, _ in
+            if t == 0 { react = o.pose.eyeOpen - before.pose.eyeOpen > 0.1
+                || before.pose.earBack - o.pose.earBack > 0.03
+                || o.pose.head.z - before.pose.head.z > 0.008 }
+            if o.mode == .pawL, at < 0 { at = t }; t += 1 / 60 })
+        if [.lie, .sleep].contains(m) {
+            if !react || !(0.5...1.6).contains(at) { late.append("\(m) react=\(react) paw=\(at)") }
+        } else if at != 0 { late.append("\(m) \(at)") } }
+    check(late.isEmpty, "任何動作中點擊都在當下那一幀反應（lie/sleep 先抬頭開眼、伸完懶腰才拍） \(late)")
     let q = Run(); q.go(29); check(q.out.mode == .sleep && !q.out.active, "29 秒後睡著且 active = false")
     let p = q.f.pointer; var hist: [Mode] = []; q.go(0.1, { t, f in f.pointer = CGPoint(x: p.x + 200 * t + 4, y: p.y) }, each: { o, _ in hist.append(o.mode) }); check(hist[0] == .sleep && q.out.active, "睡著時一動先抬頭（fork wake lift）變 \(hist[0])，active \(q.out.active)")
     hist = []; q.go(3, each: { o, _ in if hist.last != o.mode { hist.append(o.mode) } }); check(hist.contains(.stretch), "醒來後 \(hist)")

@@ -147,7 +147,16 @@ unbounded), yaw critically damped ω = 26 capped at 18 rad/s.
 4. Stop from run: ≈ 0.4 s braking, ≤ ~1.3 u stopping distance,
    settle overshoot in lean/tail, no orbiting around goal.
 5. Wake from sleep: no locomotion during lift+stretch, first steps
-   at walk cap, full speed only after ramp.
+   at walk cap, full speed only after ramp. The stimulus still reads
+   in the first frame (ears perk/twitch, eyes open, head lifts and
+   orients to the cursor) even though paw/roll/meow/purr/dizzy queue
+   behind the stretch with their timers held (2027-01-02, CI react
+   NG lie/sleep -1.0: measured first frame eyeOpen 0->0.21,
+   earBack -0.065, head +0.014u at 60 Hz; paw at 1.13 s sleep /
+   0.83 s lie, firstMove 1.22 s -- no return to the 0.11 s lunge).
+   Shake/purr/dizzy from deep sleep already queued behind the
+   stretch; their phase timers now hold like roll/meow instead of
+   playing out unseen.
 6. Zigzag around cat: cat watches/manoeuvres, does not flip heading
    reversal-for-reversal; head leads, body follows.
 7. Gait: leg speed matches ground speed at all speeds (no skating

@@ -472,6 +472,12 @@ final class Brain {
                     + dt * (0.05 + 0.09 * shake.intensity))
             }
             dizzyStimulus = stimulus
+            // Queued behind wake lift+stretch (shake during deep
+            // sleep, measured 2027-01-02): dose may accumulate but
+            // the phase/clock/wobble hold, like roll/meow timers,
+            // so the wobble does not play out unseen while the cat
+            // is still stretching.
+            if wakeStretchPending { shakeT = dizzyPhase; return }
             dizzyClock += dt
             if stimulus {
                 // Hold at the peak while circling/shaking continues;
@@ -513,8 +519,9 @@ final class Brain {
             return
         }
         // Purr: gentle shake, unchanged timing, still leaves when
-        // the pointer moves away.
-        shakeT += dt
+        // the pointer moves away. Timer holds while queued behind
+        // wake lift+stretch (same as dizzy above).
+        if !wakeStretchPending { shakeT += dt }
         let shaking = shake.active(clock)
         if shaking { shakeRest = nil }
         else if shakeRest == nil, idle > 0.08 { shakeRest = pointer }
@@ -668,7 +675,13 @@ final class Brain {
         default:
             return
         }
-        wakeT = 0; wantStretch = false; stretching = false
+        // Start at dt, not 0: the stimulus frame itself must already
+        // show the lift reaction (eyes/ears/head, applySecondary),
+        // not one more frame of frozen sleep pose (CI react NG
+        // 2027-01-02: click during lie/sleep reacted -1.0, i.e.
+        // never in the first frame, once the paw queued behind
+        // lift+stretch).
+        wakeT = Double(dt); wantStretch = false; stretching = false
     }
 
     /// Speed cap multiplier from wake-up stage and start anticipation.
@@ -739,7 +752,12 @@ final class Brain {
     /// How much gaze overrides the pose's authored head orientation.
     private func gazeWeight() -> Float {
         switch mode {
-        case .sleep, .roll, .purr: return 0
+        case .sleep:
+            // Waking: gaze orients during the lift, ramping in over
+            // wakeLift; deep sleep proper stays frozen.
+            return wakeT >= 0 && wakeStretch > 0
+                ? 0.7 * smooth(0, Float(wakeLift), Float(wakeT)) : 0
+        case .roll, .purr: return 0
         case .dizzy:
             // Eyes refocus only late in recovery.
             let k = (dizzyPhase - (dizzyDuration - 0.95)) / 0.95
@@ -754,7 +772,7 @@ final class Brain {
 
     private func updateGaze(_ dt: Float, _ unit: Double) {
         guard dt > 0 else { return }
-        if mode == .sleep || mode == .roll || mode == .purr
+        if (mode == .sleep && wakeT < 0) || mode == .roll || mode == .purr
             || (mode == .dizzy && dizzyPhase <= dizzyDuration - 0.95) {
             // Eyes closed / spinning: gaze state freezes, eye offset
             // decays; on wake the head lifts toward the cursor from
@@ -773,7 +791,7 @@ final class Brain {
         let err = relTarget - gazeHeadYaw
         // Behind-the-back turns a bit slower than front tracking.
         var rateCap: Float = abs(wrapPi(gazeBearing - yaw)) > 1.6 ? 3.8 : 5.6
-        if mode == .lie { rateCap = min(rateCap, 1.8) }
+        if mode == .lie || mode == .sleep { rateCap = min(rateCap, 1.8) }
         if mode == .dizzy { rateCap = min(rateCap, 2.2) }
         if settled, abs(err) < 0.01 {
             gazeHeadYaw = relTarget; gazeHeadYawVel = 0
@@ -842,6 +860,24 @@ final class Brain {
             let facing = D2(Double(cos(yaw)), Double(sin(yaw)))
             let longAccel = Float(simd_dot(accel, facing))
             p.earBack += min(0.35, Float(simd_length(vel)) * 0.035 + max(0, longAccel) * 0.008)
+        }
+        // Wake lift reaction: the paw/locomotion queue behind
+        // lift+stretch, but the stimulus must read in the FIRST
+        // frame -- ears perk/twitch, eyes open, head lifts off the
+        // paws toward the cursor (gaze above). Fast attacks, no
+        // snap to full alert: at 60 Hz frame one is eyeOpen ~0.21,
+        // earBack -0.065, head +0.014u; by lift end eyes ~1, head
+        // +0.12u, twitch decayed into the stretch blend.
+        if wakeT >= 0, wakeStretch > 0, wakeT < wakeLift, mode == wakeFrom {
+            let lt = Float(wakeT)
+            let lift = smooth(0, Float(wakeLift), lt)
+            p.eyeOpen = max(p.eyeOpen, 1 - exp(-lt / 0.07))
+            p.earBack -= 0.30 * bump(lt / 0.24)
+            p.head.z += 0.14 * (1 - exp(-lt / 0.16))
+            p.head.y *= 1 - 0.8 * lift
+            p.chest.z += 0.03 * lift
+            p.headPitch = lerp(p.headPitch, 0, lift)
+            p.headRoll *= 1 - lift
         }
     }
 
@@ -1747,13 +1783,14 @@ final class Brain {
 
     private func effects() -> [Effect] {
         let t = playing != nil ? playT : modeT
-        if playing == nil, shakeMode == .dizzy, mode != .dizzy, mode != .roll {
+        if playing == nil, shakeMode == .dizzy, mode != .dizzy, mode != .roll,
+           !wakeStretchPending {
             return dizzyPhase < dizzyDuration - 0.55
                 ? [Effect(kind: .stars, t: max(0, dizzyClock - 0.45))] : []
         }
         switch mode {
         case .purr: return [Effect(kind: .hearts, t: t)]
-        case .sleep: return t > 0.6 ? [Effect(kind: .zzz, t: t - 0.6)] : []
+        case .sleep: return t > 0.6 && wakeT < 0 ? [Effect(kind: .zzz, t: t - 0.6)] : []
         case .meow: return [Effect(kind: .meow, t: playing != nil ? t : meowT ?? 0)]
         case .load: return [Effect(kind: .loadDots, t: t)]
         case .dizzy:
