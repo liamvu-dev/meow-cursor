@@ -1495,3 +1495,36 @@ pointer 2/3.5 unchanged. Square pacing identical, web suites
 Criterion 18: a pointer rushing toward/across the cat never
 brakes it below arrive speed; figure-8 at the cat's own cap
 arcs through the centre without a planted stop.
+
+## Tightening spiral / speed shedding (2027-01-02)
+
+Research: turning needs centripetal acceleration v^2/r, capped
+by grip/limb force, so quadrupeds decelerate into tight turns
+rather than holding speed (Tan & Wilson, horse turning: fitted
+centripetal cap ~5.5-8 m/s^2, all horses decelerated before/
+during max-rate turns; Parkes et al. 2020, PMC3107634, grip and
+limb-force limits). A shrinking-radius spiral is the continuous
+version: curvature grows every step, so speed must shed
+progressively or the animal cuts inside / plants and tracks.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_spiral.js`):
+pointer tangential 2/3.5/5 u/s, radius 4.5 -> 0.6 u over 4
+turns, then stops at centre. Cat mean speed by pointer-radius
+bin sheds monotonically at every pointer speed -- at 3.5 u/s:
+3.06 (r>3.5) -> 2.78 -> 2.02 -> 0.51 (r1-1.5) -> 0.00 (r<1);
+at 5 u/s: 4.15 -> 3.70 -> 2.28 -> 0.92 -> 0.00. Max cat speed
+2.77/4.15/4.89 stays under the 6.2 cap, yaw rate max 4.60
+rad/s (walk cap), lateral mean 0.04-0.17 u/s. In the tight
+phase (r<1, 1.4-2.0 s, pointer sweeps ~148deg) the cat plants
+and body-yaw travels 80-87deg tracking, instead of orbit-
+chasing. After the pointer stops at centre: orbit 0deg, cat
+settles at the normal screen-space stop offset (~1.03 u screen
+distance at 3.5 u/s, inside the offset table range; ground-y
+distance reads larger by 1/sinB and is not the stop metric),
+then sits. No parameter change: shedding, planting and
+no-orbit already match the grip-limit picture. Web suite
+`test_web_motion.js` PASS.
+Criterion 19: on a tightening spiral the cat sheds speed
+monotonically as radius shrinks, plants and tracks in the
+tight phase instead of orbit-chasing, and settles without
+orbiting when the pointer stops at the centre.
