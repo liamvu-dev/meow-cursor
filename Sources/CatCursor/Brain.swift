@@ -1511,7 +1511,14 @@ final class Brain {
                 if align > 0 {
                     forward = arrive * pow(align, 0.65)
                     if !anchored {
-                        forward += simd_dot(pointerVel, facing) * (mode == .drag ? 1.0 : 0.45)
+                        // Feedforward only anticipates a fleeing
+                        // pointer; a pointer rushing toward/across
+                        // the cat must not brake it to a stop while
+                        // the goal is still ahead (figure-8 at cap
+                        // speed dipped to 0.10 u/s; arrive already
+                        // handles closing). Drag keeps full coupling.
+                        let ff = simd_dot(pointerVel, facing)
+                        forward += mode == .drag ? ff : max(0, ff) * 0.45
                     }
                 } else if anchored {
                     forward = -min(arrive, Motion.maxWalk * 0.75)

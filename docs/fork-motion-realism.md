@@ -1463,3 +1463,35 @@ suites 7/7 0 FAIL, false replica 0 wrong at sizes 58/91,
 straight-drag harness unchanged at 80/300 pt/s.
 Criterion 17: grip pose only while the paws can actually be on
 the ball; beyond friction/force limits grip slips to a chase.
+
+## Figure-8 at cap speed / feedforward clamp (2027-01-02)
+
+Research: animal interception is bearing-based, not velocity-
+matching -- goshawks intercept moving prey by holding constant
+absolute target direction and turning into classical pursuit at
+the end (Kane & Zamani 2015, J Exp Biol 218:212-22,
+PMC4302165); a pursuer does not brake because the prey's
+velocity points back at it, closing geometry is handled by the
+approach itself.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_fig8.js`): the
+6.2 u/s figure-8 dip (min 0.10, centre-crossing 0.11) was not
+the stepTurn gate alone. Cutting the lobe, goalDist collapses
+to ~0.82u so arrive is ~1.4 u/s, and the pointer-velocity
+feedforward term goes negative as the pointer rushes across
+the centre against the facing, subtracting ~0.5 u/s more;
+desired falls to ~0.64, speed decays under the 0.6 still
+exception, and only then does planted stepTurn latch (1.12 s
+of steady state). Tightening the still threshold (0.35/0.25/
+0.15) made it worse (min 0.00): the cat brakes to a full stop
+first, then plants. Fix (Swift + web): non-drag feedforward is
+clamped at >= 0 -- it anticipates a fleeing pointer only,
+arrive already handles closing; drag keeps full two-way
+coupling for paw contact. After: pointer 6.2 cat min 1.02,
+mean 2.93 (was 2.65), centre 1.07, lag mean 2.38 (was 2.47),
+accel max 10.4 (was 13.0); pointer 5 min 0.75 -> 1.12;
+pointer 2/3.5 unchanged. Square pacing identical, web suites
+7/7 0 FAIL, false replica 0 wrong at sizes 58/91.
+Criterion 18: a pointer rushing toward/across the cat never
+brakes it below arrive speed; figure-8 at the cat's own cap
+arcs through the centre without a planted stop.
