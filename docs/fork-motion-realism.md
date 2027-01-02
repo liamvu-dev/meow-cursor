@@ -1900,3 +1900,27 @@ scenarios 0.191-0.197 (tail swing at roll entry), roll entries,
 exit timing and drift unchanged. Web suites 7/7 no FAIL.
 Criterion 32: settling never snaps a planted paw -- ground
 pinning fades out with `moving`, not with the settled flag.
+
+## Long idle chain + small nudge at rest (2027-01-02 15:20)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_idle_chain.js`):
+pointer parked 90 s gives move[0-4] sit[4-9] groom[9-12] sit[12-16]
+lie[16-25] sleep[25-], every rest transition pose jump <= 0.001 in
+the switch frame and max non-eye pose delta over the following
+1.5 s of 0.005-0.030/frame -- posture changes blend, never snap.
+Deep sleep (t=30-90 s) varies only in breathing (hip/chest/head z
+range 0.008-0.012, girth 0.008; ears/tail/eyes exactly still). That
+stillness is load-bearing: `DesktopNap` pre-renders one breath
+period (2pi/1.25 s) and loops it via CAKeyframeAnimation so a
+sleeping cat costs no redraws, so an aperiodic ear/tail twitch in
+`Anim.sleep` would break the loop/live match -- not added.
+Small-nudge probe: a 0.1u (8.7 pt) slide over 0.4 s from lie or
+sleep still wakes fully (stretch, creep 0.07u, re-sit), as do
+0.3u/2 s and 0.8u/4 s slow slides (maxV <= 1.11, travel tracks the
+nudge). This is the deliberate tremor-session rule (a confirmed
+move-and-stop wakes; only 8-12 Hz few-pt tremor is ignored), kept:
+a cursor cat that ignores small deliberate moves drifts from the
+pointer. No parameter changed; web suites 7/7 no FAIL.
+Criterion 33: rest-posture transitions blend (switch-frame jump
+~0), sleep pose stays purely breath-periodic for the nap loop,
+and any confirmed pointer departure -- however small -- wakes.
