@@ -2139,3 +2139,27 @@ and releasing into a still-busy system sits into load once --
 no 0.05 s load blip while the anchor goal recomputes; a long
 still hold never rests behind the paw and release keeps the
 full sit->groom->lie->sleep chain.
+
+## Second button while the first is held (2027-01-02 20:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_second_button.js`,
+16 scenarios): a second button is a command, not a stimulus, so
+it takes the paw -- right/middle tap mid left-drag grip switches
+to pawR/both for 0.42-0.62 s, then the still-held left resumes
+drag on its own (travel 3.71 u, bit-identical to the no-tap
+control at 1 u/s drag; fast 3 u/s drag resumes too, pose jump
+<= 0.23). Right/middle held past the left release keeps its paw
+and settles; left tap/drag during both/pawR hold resumes the
+held button after release; same-frame L+R (or L+R+M) picks the
+last button in L,R,M order and a same-frame L+R move chases as
+pawR (maxV 3.88) without ever entering drag, settling cleanly.
+Alternating L/R clicks at 0.15 s and 0.10 s intervals flip paw
+every click with no stuck press (jump <= 0.163), and a second
+button during wake-from-rest queues behind the stretch like a
+single click. No code change needed; Swift `updateButtons`
+mirrors the web logic line for line. 7 web suites 0 FAIL, false
+replica 0 wrong size 58/91. Not yet verified on a real Mac.
+Criterion 44: pressing a second button while one is held hands
+the paw over cleanly and releasing it resumes the still-held
+button (drag grip included) with no stuck press, pose snap, or
+lost settle; alternating clicks each land.
