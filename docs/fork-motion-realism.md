@@ -1594,3 +1594,35 @@ Criterion 21: on repeated stop-start pointer bursts the cat
 does not stop inside sub-second pauses nor sprint past pointer
 speed on restart, mode does not flap per cycle, and drive
 accel/jerk stay inside caps (the settled <0.12 u/s cut aside).
+
+## Pointer speed ramp / gait transition (2027-01-02 09:50)
+
+Research: quadrupeds switch gait (walk -> trot -> gallop) at
+speed thresholds that minimise cost of transport, with hysteresis
+between up- and down-transitions (Hoyt & Taylor 1981). A smooth
+pointer acceleration through the walk/run blend band should
+therefore raise cadence smoothly -- no mode flapping, no jerk
+spike at the blend, speed capped once the pointer exceeds the
+cat's own maximum, and a clean settle on the way back down.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_ramp.js`):
+pointer ramps 0 -> 8 u/s over 6 s, back to 0 over 6 s, straight
+line. Cat speed tracks with a steady ~0.64 u/s deficit on the way
+up (following distance grows 0.60 -> 4.76 u, the spatial trailing
+already measured in the slalom session), saturates at exactly
+6.20 while the pointer is above cap, then closes on the way down
+and settles 0.45 s after the pointer stops with zero overshoot
+past the pointer. Gait speed stays within 0.1 u/s of ground speed
+through the whole blend band (no skating at the transition), zero
+mode changes; the only |accel| above 6 u/s^2 is the deliberate
+settled cut at the very end (speed <0.12 u/s, position does not
+jump). Ramp inside cap (0 -> 4 -> 0): max cat speed 3.82, settle
+0.25 s, no overshoot. Steep ramp (0 -> 8 in 2 s): cat reaches
+6.19, settles 0.83 s after stop, no overshoot. No parameter
+change: tracking, cap saturation, gait/ground match and settle
+already match the gait-transition picture. Web suite
+`test_web_motion.js` PASS.
+Criterion 22: on a smooth pointer speed ramp the cat tracks with
+bounded trailing, saturates at its cap without exceeding it, gait
+speed matches ground speed through the walk/run blend with no
+mode flapping, and settles after the ramp-down without overshoot.
