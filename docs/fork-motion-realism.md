@@ -2091,3 +2091,24 @@ Not yet verified on a real Mac.
 Criterion 41: shake/circling while any button is held never
 triggers purr/dizzy, and stimulus after release accumulates from
 zero at the free-control latency.
+
+## Volume / meow while a button is held (2027-01-02 19:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_volume_press.js`):
+volume during left-drag grip, pawR hold and middle hold (single
+press and 0.12 s spam) is ignored cleanly -- meow time while held
+is exactly 0, drag travel/maxV bit-identical to the no-volume
+control (3.79 u, 1.67 u/s), pose jump <= 0.21, everything settles.
+Volume spam free extends one continuous meow (0.12 s repeat x1.2 s
+-> 1.76 s meow; 0.05 s repeat x2 s -> 2.40 s), no mouth-envelope
+restart per key repeat. Volume just before / mid-meow press: the
+click cancels the started meow (0.1-0.4 s played of 0.8, jump
+0.163), the same stimulus-interrupt rule as scroll/dizzy/purr
+clearing meowT -- not the queue-burn bug class, since volume
+*during* a press is never queued. Spam continuing past release
+meows only once the button is up. No code change needed.
+7 web suites 0 FAIL, false replica 0 wrong size 58/91.
+Not yet verified on a real Mac.
+Criterion 42: volume while any button is held never meows, slips
+the grip, or queues a stale meow; volume spam free is one
+continuous meow, and a click cleanly cancels a started meow.
