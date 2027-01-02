@@ -1965,7 +1965,12 @@ final class Brain {
         // and moving use hysteresis so the gait does not flicker at a
         // threshold while accelerating or braking.
         let speed = Float(simd_length(vel))
-        gaitSpeed += (speed - gaitSpeed) * ease(dt, 0.07)
+        // Tau 0.03, not 0.07: vel is already jerk-capped smooth, so a
+        // long gait lag only desyncs cadence from ground speed during
+        // accel/brake (random-walk pointer, measured 2027-01-03:
+        // |gait-ground| max 0.91 -> 0.39 u/s, skate integral /2.4,
+        // cadence jerk +~6%).
+        gaitSpeed += (speed - gaitSpeed) * ease(dt, 0.03)
         if runLatch { if speed < 2.5 { runLatch = false } }
         else if speed > 3.3 { runLatch = true }
         let runTarget: Float = stepTurn ? 0

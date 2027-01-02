@@ -2323,3 +2323,34 @@ speed cap keeps cap, gait/ground match and mode identical to the
 first seconds, an hour idle stays asleep after the normal rest
 chain, and waking after that hour still goes through lift+stretch
 before chasing at cap.
+
+## Stochastic pointer / gait-cadence lag (2027-01-03 00:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_random_walk.js`):
+Ornstein-Uhlenbeck pointer velocity (mean-reverting, random heading,
+soft-leashed to a desktop-sized field), 60 s x 4 seeds x target mean
+pointer speeds 1.2/2.5/4.0 u/s (actual means 1.3-1.5/2.7-3.2/4.1-5.0,
+peaks up to 13.5 u/s). Tracking itself was clean at every level: zero
+mode changes in 60 s (no sit/move flapping, no false dizzy/purr), cat
+max speed exactly the 6.2 u/s cap, max yaw rate 4.60 rad/s, max accel
+16.0 u/s^2 (the cap), mean goal distance 0.5-0.7 u at slow walk rising
+to 1.3-2.2 u when the pointer outruns the cat, settle 0.1-2.2 s after
+the pointer stops dead, final mode sit, no NaN. One real defect:
+gaitSpeed eased toward ground speed with tau 0.07 s, so during the
+constant accel/brake of a stochastic path cadence lagged the ground by
+mean |gait-ground| 0.10/0.19/0.24 u/s and max 0.73-1.01 u/s (skate
+integral 3.6/7.9/12.5 u per minute at the three speeds) -- the code
+comment claimed leg speed always matches ground speed, which the lag
+broke exactly when a real hand keeps changing speed. Since vel is
+already jerk-capped smooth, the long tau bought almost no cadence
+smoothing: tau 0.03 (Swift + web) cuts max |gait-ground| to
+0.30-0.39 u/s and the skate integral ~2.4x at every speed, for ~+6%
+cadence jerk sum; tau 0.02/0.005 measured better still on paper but
+chase every velocity wiggle, kept in reserve if the user still sees
+skating on accel. Slip replica worst unchanged (0.0748, steady-state
+scenarios), 7 web suites 0 FAIL, false replica 0 wrong size 58/91.
+Not yet verified on a real Mac.
+Criterion 51: a stochastic hand-like pointer never flaps the mode or
+false-triggers dizzy/purr over a minute at any speed level, cap/yaw/
+accel limits hold throughout, and gait cadence tracks ground speed
+through continuous accel/brake with |gait-ground| max under ~0.4 u/s.
