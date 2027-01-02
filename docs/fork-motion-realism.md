@@ -1813,3 +1813,24 @@ no FAIL.
 Criterion 28: no queued stimulus timer decays unseen behind a
 higher-priority mode -- roll, wake-stretch, purr and dizzy all
 hold the meow queue, and it plays in full afterwards.
+
+## Click mid-roll unroll (2027-01-02 13:20)
+
+Follow-up to the 12:50 note. Decomposed the pose jump (web Brain,
+120 Hz, scale 87): it is entirely component 37, body pitch --
+0.422 rad/frame clicking at 2.35 s into the tumble, up to 0.588
+clicking at 2.20 s (phase-dependent). Cause: a natural roll exit
+(roll -> move) blends 0.38 s with pitch righting over 0.6x that
+(~0.23 s, `unrolling`), but roll -> paw blends 0.10 s and pitch
+decayed with the paw blend, snapping the body upright while the
+paw struck. Fixed with `pitchTime`: leaving roll for any mode,
+pitch rights itself over max(0.6*blend, 0.23 s) -- identical for
+roll -> move, floored for paw/both/drag -- while limbs keep the
+fast 0.10 s paw blend so the click still lands on time (pawL
+segment unchanged). After: max pose jump 0.26-0.29/frame across
+click phases 2.20-2.65 s (now tail curl, same band as other
+interrupts), volume-mid-roll control 0.180 and scroll-again
+0.251 unchanged. Swift + web in sync; web suites 7/7 no FAIL.
+Criterion 29: interrupting a tumble never snaps body pitch --
+pitch unrolls over ~0.23 s regardless of the interrupting mode,
+only the limbs answer at paw speed.

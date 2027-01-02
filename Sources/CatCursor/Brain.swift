@@ -175,6 +175,7 @@ final class Brain {
     // MARK: 過場
     private var mode: Mode = .move, modeT: Float = 0, side: Float = -1
     private var last = Pose(), delta = Pose(), blendAge: Float = 1, blendTime: Float = 0.2, unrolling = false
+    private var pitchTime: Float = 0
 
     /// 控制面板的動作試播
     func play(_ mode: Mode) {
@@ -216,7 +217,14 @@ final class Brain {
         if napping, ![.lie, .sleep].contains(next), wakeT < 0 { wantStretch = true }
         napping = playing == nil && [.lie, .sleep].contains(next)
         if next != mode {
-            restart(blendFor(from: mode, to: next)); unrolling = mode == .roll && next == .move; mode = next
+            restart(blendFor(from: mode, to: next)); unrolling = mode == .roll && next == .move
+            // Leaving a tumble for anything (click mid-roll included):
+            // the body pitch rights itself over the same ~0.23 s as a
+            // natural roll exit, even though the paw blend is 0.10 s.
+            // Pitch used to decay with the paw blend and snapped
+            // 0.42-0.59 rad/frame at 120 Hz (measured 2027-01-02).
+            pitchTime = mode == .roll ? max(blendTime * 0.6, 0.23) : 0
+            mode = next
             side = facingRight ? -1 : 1
         } else { modeT += dt }
         blendAge += dt
@@ -257,7 +265,7 @@ final class Brain {
         if blendAge <= dt { delta = difference(last, p) }
         // 從球裡起身：先滾正，再伸展開
         let k = 1 - smooth(unrolling ? blendTime * 0.35 : 0, blendTime, blendAge)
-        let turn = unrolling ? 1 - smooth(0, blendTime * 0.6, blendAge) : k
+        let turn = pitchTime > 0 ? 1 - smooth(0, pitchTime, blendAge) : k
         let pitch = delta.pitch * turn; p = p + delta * k; p.pitch += pitch - delta.pitch * k
         applyGroundPaws(&p, unit, dt)
         clampPawsAnatomical(&p)
