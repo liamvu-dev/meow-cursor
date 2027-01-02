@@ -2300,3 +2300,26 @@ timeline and never invents input released during the gap; the cat
 resumes as a pause (transient states and velocity retained,
 bounded by their own durations), sleep/wake still goes through
 lift+stretch when the pointer moved while away.
+
+## Endurance / long-horizon drift (2027-01-02 23:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_endurance.js`):
+(a) 120 s continuous circling chase, pointer 7 u/s on r=8 u --
+cat holds the cap with no drift between the first and last 10 s
+(mean speed 6.178 -> 6.177 u/s, max 6.192 both windows,
+mean |gait-ground| 0.003 u/s both windows, max 0.089, zero mode
+changes after 5 s, no NaN frames); gait phase and yaw accumulation
+do not degrade over ~14 full laps at cap. (b) 3600 s simulated
+idle: move 4 s -> sit 9 s -> groom 3 s -> lie 9 s -> sleep at
+25.0 s, then 3575 s of uninterrupted sleep (5 mode changes total,
+zero exits from sleep, no NaN) -- clock growth never spuriously
+wakes or flaps the cat. Wake after the full hour is unchanged:
+sleep 0.29 s -> stretch 0.86 s -> move, first speed >0.5 u/s at
+1.31 s, max 6.15 u/s chasing an 8 u jump, settle 3.83 s. No code
+change. 7 web suites 0 FAIL, false replica 0 wrong size 58/91.
+Not yet verified on a real Mac.
+Criterion 50: long horizons do not drift -- two minutes at the
+speed cap keeps cap, gait/ground match and mode identical to the
+first seconds, an hour idle stays asleep after the normal rest
+chain, and waking after that hour still goes through lift+stretch
+before chasing at cap.
