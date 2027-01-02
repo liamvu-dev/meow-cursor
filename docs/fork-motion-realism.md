@@ -2163,3 +2163,31 @@ Criterion 44: pressing a second button while one is held hands
 the paw over cleanly and releasing it resumes the still-held
 button (drag grip included) with no stuck press, pose snap, or
 lost settle; alternating clicks each land.
+
+## Busy/load vs other stimuli (2027-01-02 21:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_busy_stimulus.js`,
+18 scenarios): busy turning on mid roll/meow/purr/dizzy never sits
+the cat into load during the stimulus -- load waits behind the
+higher-priority mode and enters exactly once after it ends (roll
++0.43 s of move first, purr +0.55 s, dizzy +0.85 s, meow straight
+into load since idle already exceeds the 0.55 s gate; volume spam
+meow re-enters after a 0.05 s move). Stimuli during load cut it
+cleanly and re-enter once while busy persists: scroll notch
+(load->roll->move 0.43 s->load), volume (load->meow->load),
+gentle shake (load->move->purr->move 0.55 s->load), click tap
+(load->pawL->move->load), violent shake (dizzy outlasts busy, no
+load at all). Busy flicker across a whole dizzy behaves like solid
+busy. Busy during wake-from-lie stretch queues behind stretch and
+the queued meow (full 0.8 s), busy while grooming enters load
+after the 0.25 s debounce, pointer leaving/returning or creeping
+slowly while busy exits load to chase and re-enters once per
+arrival. Pose jump <= 0.244, everything settles, load entries are
+exactly one per stimulus-free busy stretch. No code change needed;
+Swift `pickMode` load gate mirrors the web logic. 7 web suites
+0 FAIL, false replica 0 wrong size 58/91. Not yet verified on a
+real Mac.
+Criterion 45: busy during roll/meow/purr/dizzy/wake-stretch never
+enters load mid-stimulus, stimuli during load cut it cleanly, and
+busy still on after a stimulus re-enters load exactly once with
+no flip-flop.
