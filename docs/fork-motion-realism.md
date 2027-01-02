@@ -2055,3 +2055,20 @@ circle maxV 6.16 (was 6.83), fast right-drag still lunges (6.25).
 verified on a real Mac.
 Criterion 39: the pounce cap is a burst only -- holding any button
 while the pointer flees never sustains speed above the run cap.
+
+## Scroll while a button is held (2027-01-02 18:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_scroll_press.js`):
+wheel notch / scroll spam / precise creep during left-drag grip,
+pawL/pawR hold and both hold are all ignored cleanly -- roll time
+while held is exactly 0 in every case, drag travel and max root
+speed are bit-identical to the no-scroll control (3.79 u, 1.67 u/s
+at 1 u/s drag), pose jump <= 0.21/frame, everything settles.
+Scroll just before a press (roll 0.10 s, then drag) does not resume
+as a stale tumble after release, and scroll spam that continues
+past release only rolls once the button is up (2.25 s of roll,
+settles). No code change needed: `updateScroll` accumulates only
+while `press == nil`, and the accumulator decays during a press.
+CI run 89 (`2f23d29`) success. Not yet verified on a real Mac.
+Criterion 40: scrolling while any button is held never tumbles,
+slips the grip, or queues a stale roll for after release.
