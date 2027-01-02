@@ -1762,3 +1762,28 @@ ALL PASS, `test_roll.js`/`test_click_drag.js` PASS.
 Criterion 26: stimulus while asleep queues behind lift+stretch
 and plays in full once standing -- including a quick click's paw;
 no queued timer (roll/meow/shake/press) decays unseen.
+
+## Rapid click spam (2027-01-02 12:20)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_click_spam.js`):
+same-button spam every 0.15/0.25/0.4 s at a parked pointer,
+alternating left/right spam, spam while chasing 4 u/s; front-paw
+pose jump per frame vs the honest single-swat peak 0.043 u/frame.
+Alternating paws were fine (0.050-0.051, each paw strikes at its
+own cadence) and 0.4 s spam played separate clean swats. But
+same-paw spam whipped the paw: each re-click reset `pressT` to 0
+mid-strike, jumping the pose phase back to wind-up while the paw
+was extended, so it snapped back at 0.091 u/frame (0.15 s spam) --
+2.1x the honest strike speed. Fixed with a strike queue: a
+same-paw re-click while a press is active sets `pressQueued`
+instead of resetting the phase, and a held button no longer snaps
+`pressed` back to 1 mid-retract while a strike is queued; the paw
+retracts on the normal envelope decay, then the queued strike
+plays. Spam now bats at the paw's own 0.30 s cadence, peak paw
+jump 0.056 u/frame (body creeping closer under press-approach
+accounts for the excess over 0.043), double-click plays two full
+strikes. Swift + web in sync; web suites 7/7 no FAIL, false-trigger
+replica 0 wrong at size 58/91.
+Criterion 27: clicks faster than the swat cycle queue at the paw's
+own cadence -- the paw always retracts fully between strikes and
+never phase-resets mid-extension.

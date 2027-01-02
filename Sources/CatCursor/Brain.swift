@@ -144,6 +144,7 @@ final class Brain {
     // MARK: 按鍵
     private var wasDown = (false, false, false)
     private var press: Mode?, pressT: Float = 0, pressed: Float = 0
+    private var pressQueued = false
     private var downPoint = D2(0, 0), dragging = false
     private var yarnAngle: Float = 0
     private var clickAge: Float = -1
@@ -178,7 +179,7 @@ final class Brain {
     /// 控制面板的動作試播
     func play(_ mode: Mode) {
         playing = mode; playT = 0; playPoint = pointer
-        press = nil; dragging = false; rollLeft = 0; meowT = nil; shakeMode = nil; stretching = false
+        press = nil; pressQueued = false; dragging = false; rollLeft = 0; meowT = nil; shakeMode = nil; stretching = false
         dizzyDose = 0; dizzyAfterT = -1; orbitAngle = 0; orbitBearing = nil
         if [.pawL, .pawR, .both].contains(mode) { clickAge = 0 }
         if mode == .roll { spin = 0; spinVel = 8 }
@@ -315,6 +316,16 @@ final class Brain {
             // vestibular state keeps recovering underneath (pose
             // overlay + speed cap), it does not vanish (2027-01-01).
             if shakeMode != .dizzy { shakeMode = nil }
+            // Rapid same-paw re-clicks queue the next strike instead
+            // of resetting pressT mid-swat: resetting the phase while
+            // the paw was extended whipped it back at ~2x the honest
+            // strike speed (0.091 vs 0.043 u/frame, measured
+            // 2027-01-02). The paw retracts on the normal pressed
+            // decay, then the queued strike plays at its own cadence.
+            if press == m, m == .pawL || m == .pawR {
+                pressQueued = true; clickAge = 0; wake(); return
+            }
+            pressQueued = false
             if mode == m { restart(0.05) }
             press = m; pressT = 0; pressed = 1; clickAge = 0; wake()
         }
@@ -328,18 +339,27 @@ final class Brain {
         if down.2 && !wasDown.2 { hit(.both) }
         wasDown = down
 
-        if down.0, press == .pawL, !dragging, simd_distance(pointer, downPoint) > dragStart { dragging = true }
+        if down.0, press == .pawL, !dragging, simd_distance(pointer, downPoint) > dragStart { dragging = true; pressQueued = false }
         if !down.0, dragging { dragging = false; if press == .pawL { press = nil } } // 拖完直接放手，不補拍
         guard let m = press else { return }
         let held = m == .pawL ? down.0 : m == .pawR ? down.1 : down.2
-        if held { pressed = 1; wake(); return }
+        if held, !pressQueued { pressed = 1; wake(); return }
+        // Held with a queued strike: do not snap pressed back to 1
+        // mid-retract (that whipped the paw out again, measured
+        // 0.17 u/frame); the envelope keeps decaying, the paw
+        // retracts fully, then the queued strike plays and the
+        // still-held button keeps it out.
         // 快點一下只按住 1–2 幀，也要演完整拍再收手
         if pressT < (m == .both ? 0.45 : 0.18) { return }
         pressed = m == .both ? 0 : max(0, pressed - dt / 0.12)
         if pressed == 0 {
-            // 另一顆還按著就換回那顆
-            press = down.0 ? .pawL : down.1 ? .pawR : down.2 ? .both : nil
-            if press != nil { pressT = 0; pressed = 1 }
+            if pressQueued {
+                pressQueued = false; pressT = 0; pressed = 1
+            } else {
+                // 另一顆還按著就換回那顆
+                press = down.0 ? .pawL : down.1 ? .pawR : down.2 ? .both : nil
+                if press != nil { pressT = 0; pressed = 1 }
+            }
         }
     }
 
