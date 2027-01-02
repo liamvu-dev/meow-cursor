@@ -1436,3 +1436,30 @@ Criterion 16: figure-8 pacing at walk/run pointer speeds must arc
 through the lobes -- no planted stop-turn-sprint twice a lap, while
 a fast pointer circling a stationary cat still gets the planted
 stepping turn.
+
+## Drag-circle grip slip (2027-01-02)
+
+Research: turning grip is friction/force limited -- small-radius
+turns are friction-limited, wider turns force-limited, and the
+centripetal demand is v^2/r (Tan & Wilson 2011, PMC3107634;
+dogs: PubMed 36268759). A cat whose paws are on a ball dragged
+in a tight fast circle cannot supply that force; the paws come
+off and it chases, it does not keep a stretched grip pose.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_drag_circle.js`):
+grippable circles (r0.8-3, v1-2.5) hold paw-ball mean 12-21pt
+and goalDist 0.12-0.26u with grip 1.0. At r0.8 v5 the demand
+(31 u/s^2 centripetal vs accel cap 14; yaw 6.25 vs cap 4.6
+rad/s) is impossible, yet grip stayed 1.0 because the old slip
+test only looked at root-pointer distance (1.03u < 1.45) while
+paws were 64.5pt off the ball and goalDist averaged 1.03u.
+Fix (Swift + web): grip hold/entry also require goalDist
+< 0.8 / < 0.45u (previous frame, paw-contact proxy). After:
+r0.8 v5 grip mean 0.14 (chase gait, run cap), grippable
+circles unchanged (grip 1.0, paw-ball identical), r3 v2.5 grip
+mean 0.98. Paw-ball on impossible circles stays large -- that
+is the honest slip; the pose no longer pretends contact. Web
+suites 7/7 0 FAIL, false replica 0 wrong at sizes 58/91,
+straight-drag harness unchanged at 80/300 pt/s.
+Criterion 17: grip pose only while the paws can actually be on
+the ball; beyond friction/force limits grip slips to a chase.

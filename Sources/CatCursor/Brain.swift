@@ -1172,9 +1172,21 @@ final class Brain {
         if pressApproach < 0.001 { pressApproach = 0 }
         if mode == .drag {
             let pDist = simd_length(pointerGround), pSpeed = simd_length(pointerVel)
+            // Grip also slips when the goal itself is far: on a tight
+            // fast circle (r0.8, 5 u/s: centripetal demand 31 u/s^2 vs
+            // accel cap 14, yaw demand 6.25 vs cap 4.6 rad/s) the root
+            // stayed within 1.03u of the pointer so grip held at 1.0
+            // while the paws were 64pt off the ball -- stretched-paw
+            // pretend contact. Turning grip is friction/force limited
+            // (Tan & Wilson 2011, PMC3107634: small-radius turns are
+            // friction-limited, centripetal v^2/r). goalDist (previous
+            // frame) is the paw-contact proxy: grippable circles hold
+            // it at 0.12-0.26u, the impossible one at 1.03u. Slipped
+            // grip blends to chase gait and the run cap (6.2) instead
+            // of the loaded drag cap, like a cat whose paws came off.
             let gripTarget: Float = gripBlend > 0.5
-                ? (pDist < 1.45 && pSpeed < 6.2 ? 1 : 0)
-                : (pDist < 1.05 && pSpeed < 4.8 ? 1 : 0)
+                ? (pDist < 1.45 && pSpeed < 6.2 && goalDist < 0.8 ? 1 : 0)
+                : (pDist < 1.05 && pSpeed < 4.8 && goalDist < 0.45 ? 1 : 0)
             gripBlend += (gripTarget - gripBlend) * ease(dt, 0.12)
         } else {
             gripBlend += (0 - gripBlend) * ease(dt, 0.08)
