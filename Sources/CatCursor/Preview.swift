@@ -70,7 +70,7 @@ enum Preview {
             ("跑步", { var c = ctx(); c.moving = 1; c.run = 1; c.gait = $0; return Anim.move(c) }),
             ("左鍵", { var c = ctx(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: true) }),
             ("右鍵", { var c = ctx(); c.press = 1; return Anim.paw(c, t: $0 * 0.2, left: false) }),
-            ("中鍵", { var c = ctx(); c.time = $0; return Anim.both(c, t: $0 * 0.6) }),
+            ("中鍵", { var c = ctx(); c.time = $0; c.press = 1; return Anim.both(c, t: $0 * 0.6) }),
             ("拖曳", { var c = ctx(); c.moving = 1; c.time = $0; c.gait = $0; return Anim.drag(c) }),
             ("載入", { var c = ctx(); c.time = $0 * 1.5; return Anim.load(c) }),
             ("滾動", { var c = ctx(); c.spin = $0 * tau; return Anim.roll(c) }),

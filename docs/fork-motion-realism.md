@@ -1968,3 +1968,27 @@ busy while asleep leaves sleep untouched (0 flips, pose jump 0),
 busy while sitting goes sit->load at 0.25 s. loadDots in move
 still show from 0.15 s. 7 web suites pass. Not yet verified on a
 real Mac / CI.
+
+## Middle button / both-paws press (2027-01-02 16:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_middle.js`): the
+middle button had never been measured. Quick click, hold,
+hold+drag at 4 u/s, spam every 0.15/0.4 s, chords with left
+(including middle pressed mid-drag, left released), middle while
+asleep (quick release and hold, pointer far) and middle while
+chasing/circling all behaved: wake stretch first, held button
+never dies, spam extends one rear-up instead of whipping, caps
+held (maxV <= 5.66 in press scenarios). One real bug on exit:
+`Anim.both` ignored the press envelope and Brain cut `pressed`
+1 -> 0 in one frame, so the pose stayed fully reared until the
+mode exited to move, where the anatomical paw clamp (inactive in
+.both) snapped the front paws down 0.26/frame idle and
+0.43-0.54/frame while moving. Fix (Swift + web): both-paws
+decays `pressed` over 0.12 s like a paw and `Anim.both` scales
+its rear-up by `c.press`, so release lowers the cat smoothly;
+held press=1 is unchanged, preview sheet sets press=1. Exit pose
+jump 0.26-0.54 -> 0.001-0.022/frame; both now lasts the 0.45 s
+minimum plus the 0.12 s lowering. 7 web suites 0 FAIL, false
+replica 0 wrong size 58/91. Not yet verified on a real Mac / CI.
+Criterion 36: leaving the both-paws rear-up lowers through the
+press envelope -- no clamp snap on exit, in any state.

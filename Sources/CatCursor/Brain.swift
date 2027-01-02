@@ -389,7 +389,11 @@ final class Brain {
         // still-held button keeps it out.
         // 快點一下只按住 1–2 幀，也要演完整拍再收手
         if pressT < (m == .both ? 0.45 : 0.18) { return }
-        pressed = m == .both ? 0 : max(0, pressed - dt / 0.12)
+        // Both-paws used to cut pressed 1 -> 0 in one frame on
+        // release: pose jump 0.26/frame idle, 0.54 while chasing
+        // (middle button, measured 2027-01-02). Decay like a paw
+        // so the rear-up lowers over the same 0.12 s.
+        pressed = max(0, pressed - dt / 0.12)
         if pressed == 0 {
             if pressQueued {
                 pressQueued = false; pressT = 0; pressed = 1

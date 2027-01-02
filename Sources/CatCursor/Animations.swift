@@ -314,7 +314,13 @@ enum Anim {
     /// 中鍵：站起來張開雙手。
     static func both(_ c: AnimContext, t: Float) -> Pose {
         var p = stand(c)
-        let k = smooth(0.03, 0.18, t) // crouch/anticipation before rearing up
+        // Rear-up scales with the press envelope like a paw strike:
+        // ignoring c.press left the pose fully reared until the mode
+        // exited, where the move-mode anatomical clamp (inactive in
+        // .both) snapped the front paws down 0.26-0.54/frame in one
+        // frame (middle button, measured 2027-01-02). Held press=1
+        // is unchanged; release lowers over the 0.12 s decay.
+        let k = smooth(0.03, 0.18, t) * c.press // crouch/anticipation before rearing up
         let w = sin(t * 11) * 0.02
         p.hip = simd_mix(p.hip, V3(-0.12, 0, 0.30), V3(repeating: k))
         p.chest = simd_mix(p.chest, V3(0.02, 0, 0.60), V3(repeating: k))
