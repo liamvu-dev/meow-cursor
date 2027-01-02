@@ -1528,3 +1528,36 @@ Criterion 19: on a tightening spiral the cat sheds speed
 monotonically as radius shrinks, plants and tracks in the
 tight phase instead of orbit-chasing, and settles without
 orbiting when the pointer stops at the centre.
+
+## Sine slalom / amplitude cutting (2027-01-02)
+
+Research: prey zigzag/weaving is effective precisely because the
+pursuer has response delay and finite acceleration -- it cannot
+mirror every weave (Janosov et al. 2017, New J Phys 19:053003,
+delay + limited acceleration in the chasing model); real pursuers
+combine short-term forecasting with feedback rather than pure
+delayed pursuit (Martin et al. 2024, Proc R Soc B 291:20241463).
+Expectation: body amplitude ratio falls as weave frequency rises,
+phase lag grows, and the head tracks the weave more than the body.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_slalom.js`):
+pointer advances at vx while weaving y=A*sin(2*pi*f*t).
+vx 2.5, A 1.5: f 0.25 Hz body amplitude 1.09u (ratio 0.73),
+phase lag 62deg, head-yaw amplitude 10deg; f 0.5 ratio 0.44,
+lag 101deg, head 23deg; f 0.8 ratio 0.24, lag 138deg, head
+33deg. Body-yaw amplitude stays 36-41deg, speed min 1.96-2.42
+(no stop-and-sprint), yaw rate max 3.62 under the 4.6 cap,
+lateral mean 0.06-0.18 u/s. Phase lag is mostly spatial
+trailing, not extra temporal mush: straight-line control at
+vx 2.5 trails 1.87u (v mean exactly 2.50), i.e. ~0.75 s of path,
+which alone is ~67deg at 0.25 Hz. Wide weave vx 3.5 A 2.5
+f 0.3: ratio 0.72, v 3.27-5.27 under cap. Slow advance vx 1.2
+against a 4.71 u/s lateral weave is physically unmirrorable:
+ratio 0.32, yaw rate touches the 4.6 cap, speed dips to 0.68
+but never plants. No parameter change: amplitude cutting,
+phase lag and head-over-body tracking already match the
+delay+forecast picture. Web suite `test_web_motion.js` PASS.
+Criterion 20: on a sine slalom the body cuts amplitude more as
+frequency rises (never mirrors the weave), phase lag matches
+the trailing distance, head-yaw amplitude grows as body
+amplitude shrinks, and speed/yaw/lateral stay inside caps.
