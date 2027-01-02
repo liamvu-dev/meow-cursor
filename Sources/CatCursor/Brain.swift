@@ -124,6 +124,13 @@ final class Brain {
     // is too far/fast, anchors re-seed while inactive.
     private var pressApproach: Float = 0
     private var pressHeldT: Float = 0
+    // Paw-target slew (fork, 2027-01-02): reach() follows the pointer
+    // instantly, so a pointer warp mid-press teleported the paw
+    // 0.349 u in one frame. While a press/drag continues, the target
+    // travels at paw speed (8 u/s); entering the mode snaps (the pose
+    // blend covers it).
+    private var reachSlew = V3.zero
+    private var reachSlewActive = false
     private var gripBlend: Float = 0
     private var pawLiftLocal = [V3](repeating: .zero, count: 4)
     private var pawLastLocal = [V3](repeating: .zero, count: 4)
@@ -259,7 +266,15 @@ final class Brain {
             c.dizzyDose = dizzyDose * left; c.dizzyDuration = dizzyDuration
             c.dizzyDir = dizzyDir; c.dizzyWobble = dizzyWobble
         } else { c.dizzyDose = 0 }
-        c.target = reach((pointer - root) / unit)
+        let desiredTarget = reach((pointer - root) / unit)
+        if mode == .pawL || mode == .pawR || mode == .both || mode == .drag {
+            if reachSlewActive {
+                let d = desiredTarget - reachSlew, l = simd_length(d)
+                let maxStep = Float(8 * dt)
+                reachSlew = l > maxStep ? reachSlew + d * (maxStep / l) : desiredTarget
+            } else { reachSlew = desiredTarget; reachSlewActive = true }
+        } else { reachSlew = desiredTarget; reachSlewActive = false }
+        c.target = reachSlew
         var p = pose(c)
         applySecondary(&p)
         if blendAge <= dt { delta = difference(last, p) }

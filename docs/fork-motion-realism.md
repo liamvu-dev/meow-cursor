@@ -1924,3 +1924,23 @@ pointer. No parameter changed; web suites 7/7 no FAIL.
 Criterion 33: rest-posture transitions blend (switch-frame jump
 ~0), sleep pose stays purely breath-periodic for the nap loop,
 and any confirmed pointer departure -- however small -- wakes.
+
+## Pointer warp during non-move states (2027-01-02 15:50)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_warp_states.js`):
+warp +12u mid-drag slips grip and chases at the 6.2 run cap,
+settles 4.03 s after the warp; warp sideways mid-roll finishes the
+tumble then chases; warp mid-dizzy keeps recovering (first move
+2.70 s, settle 6.24 s); warp while asleep wakes through lift
+0.29 s + stretch, first move 1.25 s; ping-pong warps +-6u every
+0.5 s x8 trigger no dizzy/purr and stay under caps. One real bug:
+warp behind while right-press held teleported the paw 0.349 u in
+one frame, because `reach()` follows the pointer instantly inside
+its anatomical clamp. Fixed with a paw-target slew: while a
+press/drag continues the target travels at 8 u/s, entering the
+mode snaps (pose blend covers it), synced Swift + web. Pose jump
+0.349 -> 0.201/frame (settle band), every other scenario
+unchanged, web suites 7/7 no FAIL.
+Criterion 34: a pointer warp in any state never teleports the
+cat or its paw -- grip slips, tumble/dizzy/sleep run their course,
+and the press/drag paw target slews at paw speed.
