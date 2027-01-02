@@ -1514,7 +1514,13 @@ final class Brain {
         var cap: Double
         switch mode {
         case .move, .meow: cap = Motion.maxRun
-        case .pawL, .pawR, .both: cap = Motion.maxPress
+        case .pawL, .pawR, .both:
+            // Pounce cap is a burst, not a cruise speed: holding a
+            // button while the pointer flees kept the cat above the
+            // run cap indefinitely (right-drag, measured 2027-01-02).
+            // Decay to the run cap after the lunge window.
+            cap = lerpD(Motion.maxPress, Motion.maxRun,
+                        smoothD(0.35, 0.9, Double(pressT)))
         case .drag: cap = lerpD(Motion.maxRun, Motion.maxDrag, Double(gripBlend))
         case .roll: cap = 3.8 // tumble toward cursor, below run cap
         case .dizzy:

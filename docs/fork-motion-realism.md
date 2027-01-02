@@ -2037,3 +2037,21 @@ ends at 1.38 s instead of 1.98 s. 7 web suites 0 FAIL, false
 replica 0 wrong size 58/91. Not yet verified on a real Mac.
 Criterion 38: sub-point scroll brushes never tumble or wake the
 cat; real scrolling (notch or accumulated creep) still rolls.
+
+## Right-button drag (2027-01-02 18:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_right_drag.js`):
+right-drag itself is sound -- slow drag settles, hold-still holds
+pawR, circle r2 w2 settles 1.07 s after release, pose jump
+<=0.25/frame. But the press/pounce cap (7.0 u/s, criterion 1) is a
+burst speed that a held button turned into a cruise speed: holding
+right while the pointer fled at 6.5 u/s kept the cat above the
+6.2 run cap for the whole 6 s chase, and a 3 u/s flee surged to
+6.74. Fix (Swift + web): press cap decays from maxPress to maxRun
+over pressT 0.35-0.9 s (the lunge window); a quick click pounce is
+unchanged. After: flee 6.5 maxV 6.20, flee 3 maxV 6.03 (was 6.74),
+circle maxV 6.16 (was 6.83), fast right-drag still lunges (6.25).
+7 web suites 0 FAIL, false replica 0 wrong size 58/91. Not yet
+verified on a real Mac.
+Criterion 39: the pounce cap is a burst only -- holding any button
+while the pointer flees never sustains speed above the run cap.
