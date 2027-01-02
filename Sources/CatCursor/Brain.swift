@@ -348,7 +348,17 @@ final class Brain {
         wasDown = down
 
         if down.0, press == .pawL, !dragging, simd_distance(pointer, downPoint) > dragStart { dragging = true; pressQueued = false }
-        if !down.0, dragging { dragging = false; if press == .pawL { press = nil } } // 拖完直接放手，不補拍
+        if !down.0, dragging {
+            dragging = false
+            // 拖完直接放手，不補拍 -- but a button still held (right/
+            // middle pressed before the drag) resumes its paw, like
+            // the plain paw-release path below; dropping it left the
+            // held button dead until re-pressed (measured 2027-01-02).
+            if press == .pawL {
+                press = down.1 ? .pawR : down.2 ? .both : nil
+                if press != nil { pressT = 0; pressed = 1 }
+            }
+        }
         guard let m = press else { return }
         let held = m == .pawL ? down.0 : m == .pawR ? down.1 : down.2
         if held, !pressQueued { pressed = 1; wake(); return }

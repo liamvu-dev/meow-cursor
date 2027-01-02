@@ -1834,3 +1834,26 @@ interrupts), volume-mid-roll control 0.180 and scroll-again
 Criterion 29: interrupting a tumble never snaps body pitch --
 pitch unrolls over ~0.23 s regardless of the interrupting mode,
 only the limbs answer at paw speed.
+
+## Dizzy/purr exits + button chords (2027-01-02 13:50)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_dizzy_exit.js`):
+scroll mid-dizzy at four phases, far click mid-dizzy, scroll with a
+far pointer mid-dizzy, scroll mid-purr, gentle/fast shake mid-meow,
+fast-shake re-trigger mid-dizzy, and button chords (second button
+held/released in both orders). Dizzy exits are clean: scroll rolls
+immediately with the post-dizzy overlay ramping down underneath
+(max pose jump 0.209-0.213/frame, same band as the natural exit
+0.201), a far click swats and dizzy resumes to its original end
+(8.02 s), shake mid-meow lets the meow finish in full (0.80 s)
+before purr/dizzy starts, and re-triggering extends dizzy without
+a snap. One chord defect: right button held, then left drag, then
+releasing the left button dropped the still-held right paw entirely
+(cat went to move; the button stayed dead until re-pressed), while
+the plain paw-release path correctly resumes a held button. Fixed
+by resuming pawR/both on drag release when that button is still
+down (Swift + web): pawR now resumes for the rest of the hold,
+max jump 0.239 -> 0.163. Web suites 7/7 no FAIL.
+Criterion 30: interrupting dizzy/purr never snaps the pose and
+never loses the interrupting stimulus; releasing one button always
+resumes any button still held, drag included.
