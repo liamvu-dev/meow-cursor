@@ -1857,3 +1857,22 @@ max jump 0.239 -> 0.163. Web suites 7/7 no FAIL.
 Criterion 30: interrupting dizzy/purr never snaps the pose and
 never loses the interrupting stimulus; releasing one button always
 resumes any button still held, drag included.
+
+## Groom/sit exits (2027-01-02 14:20)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_groom_exit.js`):
+far click, scroll, volume, gentle/fast shake and a fleeing pointer
+from groom and from sit. Click/scroll/volume play in full from both
+(paw 0.30 s, roll 0.64 s, meow 0.80 s, max pose jump 0.163, same as
+sit); shake from groom/sit just wakes the cat into a chase (no
+purr/dizzy, pointer circles a point offset from the root). One
+defect: pointer fleeing from groom snapped the licking paw
+(pawFR z 0.36 -> 0.05 in one frame, jump 0.311) -- the gait phase
+called stance while the groom->move blend was only ~0.12/0.30 done,
+and the stance branch forced z to pawZ. Fixed by planting xy at the
+anchor while z descends with the authored pose
+(`max(pawZ, authored.z)`, Swift + web; a no-op in steady gait where
+authored stance z is pawZ). After: groom flee jump 0.163, identical
+to sit; natural groom->sit exit 0.036. Web suites 7/7 no FAIL.
+Criterion 31: leaving groom/sit never snaps a paw to the ground --
+a planted paw's height follows the mode blend down.

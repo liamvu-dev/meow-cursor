@@ -1764,7 +1764,15 @@ final class Brain {
                                               sn * Double(authored.x) + cs * Double(authored.y))
                 }
                 let a = pawAnchor[i]! - rootG
-                var local = V3(Float(cs * a.x + sn * a.y), Float(-sn * a.x + cs * a.y), Anim.pawZ)
+                // Plant xy at the anchor, but let z descend with the
+                // authored pose: leaving groom (licking paw at mouth
+                // height, z ~0.51) the gait phase can call stance
+                // while the mode blend is only ~0.12/0.30 done, and
+                // forcing pawZ snapped the paw 0.36 -> 0.05 in one
+                // frame (measured 2027-01-02). In steady gait the
+                // authored stance z is pawZ, so this is a no-op.
+                var local = V3(Float(cs * a.x + sn * a.y), Float(-sn * a.x + cs * a.y),
+                               max(Anim.pawZ, authored.z))
                 // Anatomical anchor clamp: a planted paw the body
                 // has turned/moved away from must slide/replant, not
                 // stretch the leg (measured hind reach 2.96x after
