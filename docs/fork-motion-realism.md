@@ -2191,3 +2191,28 @@ Criterion 45: busy during roll/meow/purr/dizzy/wake-stretch never
 enters load mid-stimulus, stimuli during load cut it cleanly, and
 busy still on after a stimulus re-enters load exactly once with
 no flip-flop.
+
+## Scale change mid-action (2027-01-02 21:50 session)
+
+Measured (web Brain, 120 Hz, `measure_scale_midaction.js`, 19
+scenarios; pointer fixed in screen pt, only scale changes, as with
+the real slider): instant 87->174 and 87->43.5 plus 1-1.5 s slider
+ramps while fleeing at 6 u/s, mid-roll, mid-dizzy, mid-meow,
+mid-drag-grip and mid-paw-hold. Changing size is not a stimulus:
+roll (0.35 s), dizzy (6.77 s) and meow (0.80 s) durations are
+identical to control, drag grip stays 1.00 through the jump in both
+directions and through a ramp, paw hold never drops. Unit speed
+caps hold in every case (max 6.20 u/s shrinking mid-run, 4.32
+growing -- the same body-lengths/s at a bigger size, so screen pt/s
+scales with the cat, no position snap); pose jump <= 0.281 for a
+single instant jump, <= 0.184 for ramps. A still cat resized
+repositions once to the new pointer offset (sit->move->sit, no
+flip-flop) and then chases normally. Toggling 43.5<->174 every
+0.2 s (not reachable from the slider) peaks at pose jump 0.457 but
+settles cleanly once it stops. No code change needed; Swift uses
+scale only as the pt/unit conversion, same as web. 7 web suites
+0 FAIL, false replica 0 wrong size 58/91. Not yet verified on a
+real Mac.
+Criterion 46: resizing mid-run/roll/dizzy/meow/drag/paw-hold never
+cancels the action, drops grip or breaks the unit speed caps; a
+resized still cat repositions once to the new offset, no flip-flop.
