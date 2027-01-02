@@ -328,7 +328,12 @@ final class Brain {
             } else { idle += dt; rest += dt }
         } else { awayT = 0; idle += dt; rest += dt }
         busyT = busy ? busyT + dt : 0
-        if busy || !restEnabled { rest = 0 }
+        // Busy is a system state, not a stimulus the cat feels:
+        // resetting rest while lying/sleeping woke it into load
+        // and then a stretch/move flip-flop that never settled
+        // (210 flips, measured 2027-01-02). Awake cats stay
+        // alert (rest held at 0) while the system is busy.
+        if !restEnabled || (busy && mode != .lie && mode != .sleep) { rest = 0 }
     }
 
     private func updateButtons(_ f: InputFrame, _ dt: Float) {
@@ -659,7 +664,25 @@ final class Brain {
             if wakeT < wakeLift + wakeStretch + wakeStand { return .move }
         }
         if idle < 0.15 { stretching = false; return .move }
-        if busyT > 0 { stretching = false; return .load }
+        // Load is a sitting pose, so it may only replace an awake
+        // cat that has actually arrived: busy mid-chase used to
+        // sit-slide at run speed, busy asleep snapped it awake,
+        // and busy-cursor flicker flipped move/load 21-41 times
+        // (measured 2027-01-02). The 0.25 s entry debounce eats
+        // flicker/blips; loadDots still show from 0.15 s in move.
+        if busyT > 0.25, mode != .lie, mode != .sleep,
+           simd_length(vel) <= 0.1,
+           goalDist <= (anchorPointer != nil ? 0.06 : 0.35) {
+            stretching = false; return .load
+        }
+        // During the debounce a sitting/grooming cat holds its
+        // pose instead of flipping through .move (rest is held
+        // at 0 while busy, so the rest chain would say move).
+        if busyT > 0, mode == .sit || mode == .groom,
+           simd_length(vel) <= 0.1,
+           goalDist <= (anchorPointer != nil ? 0.06 : 0.35) {
+            return mode
+        }
         // A goal shift with no stimulus (size slider: goalDist
         // jumps 0.30u on 87->174 while sitting, 0.40u while
         // asleep) is not something the cat perceives. Lying/

@@ -1944,3 +1944,27 @@ unchanged, web suites 7/7 no FAIL.
 Criterion 34: a pointer warp in any state never teleports the
 cat or its paw -- grip slips, tumble/dizzy/sleep run their course,
 and the press/drag paw target slews at paw speed.
+
+## Busy/load cursor gating (2027-01-02 16:20 session)
+
+Criterion 35: the system busy cursor is not a stimulus the cat
+feels. It must not wake a lying/sleeping cat, must not replace
+locomotion with the sitting load pose, and busy-cursor flicker
+must not flip the pose. Measured on the web Brain at 120 Hz,
+scale 87 (`measure_busy.js`): before the fix, busy for 3 s while
+asleep snapped sleep->load instantly and, once it cleared, fell
+into a stretch/move flip-flop (210 mode flips, never settled);
+busy during a far chase entered load at run speed (sit-sliding,
+settle 6.28 s); busy flicker at 0.2 s/0.2 s and 0.05 s/0.05 s
+flipped move/load 21 and 41 times; a 0.1 s blip played load.
+Fix (Swift + web): load entry needs busy held > 0.25 s, an awake
+mode (not lie/sleep), speed <= 0.1 u/s and arrival
+(goalDist within the move threshold); sit/groom hold through the
+debounce instead of flipping via move; busy no longer resets the
+rest clock while lying/sleeping. After: flicker/blip never enter
+load (1 flip, the later sit), solid busy enters load at 0.25 s,
+busy while chasing stays in move (settle 3.20 s, cap 6.2 u/s),
+busy while asleep leaves sleep untouched (0 flips, pose jump 0),
+busy while sitting goes sit->load at 0.25 s. loadDots in move
+still show from 0.15 s. 7 web suites pass. Not yet verified on a
+real Mac / CI.
