@@ -1787,3 +1787,29 @@ replica 0 wrong at size 58/91.
 Criterion 27: clicks faster than the swat cycle queue at the paw's
 own cadence -- the paw always retracts fully between strikes and
 never phase-resets mid-extension.
+
+## Stimulus interrupting a playing state (2027-01-02 12:50)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_interrupt.js`):
+volume during purr/dizzy, click mid-roll, scroll/volume during
+held press and drag, click/scroll during purr/meow; mode segments
+and wrap-aware pose jump per frame. Clean interrupts: click or
+scroll during purr/meow plays paw/roll immediately (jump <=0.29),
+scroll again mid-roll extends the tumble, click during dizzy
+swats and dizzy resumes underneath. Scroll/volume during held
+press/drag are gated off entirely (holding the yarn; no queue).
+Click mid-roll cancels the tumble instantly into a paw, pose
+jump 0.422/frame vs <=0.29 for other interrupts -- noted, not
+tuned this session. One defect: volume during purr or dizzy
+never meowed at all -- `shakeMode` outranks meow in `pickMode`
+but `meowT` kept advancing behind it, burning the whole 0.8 s
+unseen (same queue class as meow-behind-roll and
+press-behind-wake-stretch). Fixed by holding `meowT` while
+`shakeMode != nil` (Swift + web): volume mid-purr now meows the
+full 0.80 s right after the purr, volume mid-dizzy meows 0.80 s
+once recovered, all other scenarios unchanged. Web test suites
+(test_web_motion/roll/click_drag/dizzy/circle/gaze/stationary)
+no FAIL.
+Criterion 28: no queued stimulus timer decays unseen behind a
+higher-priority mode -- roll, wake-stretch, purr and dizzy all
+hold the meow queue, and it plays in full afterwards.

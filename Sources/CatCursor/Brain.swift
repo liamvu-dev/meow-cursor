@@ -591,7 +591,10 @@ final class Brain {
         // wake-stretch queue: volume pressed mid-roll used to decay
         // unseen and play truncated (0.61 s of 0.8, mouth envelope
         // starting partway) once the tumble finished (2027-01-02).
-        if let t = meowT, !wakeStretchPending, rollLeft <= 0 { meowT = t + dt > 0.8 ? nil : t + dt }
+        // Same queue behind purr/dizzy (shakeMode outranks meow in
+        // pickMode): volume during purr/dizzy burned the whole
+        // 0.8 s unseen and never played at all (2027-01-02).
+        if let t = meowT, !wakeStretchPending, rollLeft <= 0, shakeMode == nil { meowT = t + dt > 0.8 ? nil : t + dt }
         guard let m = playing else { return }
         playT += dt
         if playT < 0.6 { playPoint = pointer } // 剛按完面板按鈕手會晃，先不算
