@@ -2017,3 +2017,23 @@ success. Not yet verified on a real Mac.
 Criterion 37: turning rest off while lying/asleep wakes through
 the stretch and stays up -- never a sleep -> lie trap, and the
 stretch never flip-flops with move.
+
+## Scroll delta magnitude (2027-01-02 17:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_scroll_delta.js`):
+precise trackpad deltas pass through Desktop as-is (wheel notches
+x10), but Brain treated any nonzero delta identically. A single
+0.01 pt brush launched the same 0.35 s full tumble as a notch --
+and woke deep sleep through stretch into a roll. A slow creep
+(0.05/frame for 2 s) rolled the whole 2.34 s, and a flick's
+momentum tail kept refreshing rollLeft until 1.98 s, 0.34 s after
+the last dying delta. Fix (Swift + web): accumulate |delta| with a
+0.25 s decay, trigger only at 1 pt, and only a real trigger counts
+as a wake stimulus. After: notch unchanged (roll 0.35 s, wake
+path identical), micro brush does nothing (sleep untouched, 0
+flips), creep 0.2/frame triggers at 0.04 s, creep 0.05/frame at
+0.26 s and stops 0.21 s after the creep ends, momentum tail roll
+ends at 1.38 s instead of 1.98 s. 7 web suites 0 FAIL, false
+replica 0 wrong size 58/91. Not yet verified on a real Mac.
+Criterion 38: sub-point scroll brushes never tumble or wake the
+cat; real scrolling (notch or accumulated creep) still rolls.

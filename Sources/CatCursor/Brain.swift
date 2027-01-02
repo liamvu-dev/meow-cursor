@@ -158,6 +158,7 @@ final class Brain {
 
     // MARK: 滾動、喵、晃動、伸懶腰、試播
     private var rollLeft: Float = 0, spin: Float = 0, spinVel: Float = 0
+    private var scrollAccum: Float = 0
     private var meowT: Float?
     private var shake = ShakeDetector()
     private var shakeMode: Mode?, shakeT: Float = 0, shakeRest: D2?
@@ -212,11 +213,11 @@ final class Brain {
         updatePerception(now, unit, step)
         updateIdle(step, busy: f.busy)
         updateButtons(f, dt)
-        updateScroll(f.scroll, raw: raw, dt: dt)
+        let scrollTriggered = updateScroll(f.scroll, raw: raw, dt: dt)
         updateShake(moved, dt, unit)
         if f.volumeChanged, press == nil { wake(); if (meowT ?? 1) > 0.4 { meowT = 0; if mode == .meow { restart(0.08) } } }
         updatePlay(dt)
-        updateWakeTrigger(modeBefore, moved, stimulus: f.scroll != 0 || f.volumeChanged || moveConfirmed, dt)
+        updateWakeTrigger(modeBefore, moved, stimulus: scrollTriggered || f.volumeChanged || moveConfirmed, dt)
         moveConfirmed = false
 
         // ---- 選模式，換了就記下差值 ----
@@ -405,11 +406,26 @@ final class Brain {
         }
     }
 
-    private func updateScroll(_ scroll: Float, raw: Float, dt: Float) {
+    @discardableResult
+    private func updateScroll(_ scroll: Float, raw: Float, dt: Float) -> Bool {
         // A scroll queued behind wake lift+stretch must not decay
         // away while waiting to play (measured 2027-01-01).
         if !wakeStretchPending { rollLeft = max(0, rollLeft - raw) }
+        // Precise trackpad deltas pass through as-is, so a 0.01 pt
+        // brush (or the dying momentum tail) used to launch the
+        // same full tumble -- and wake deep sleep -- as a wheel
+        // notch (measured 2027-01-02). Accumulate |delta| with a
+        // 0.25 s decay and only trigger at 1 pt: a notch (10)
+        // passes instantly, a slow creep in ~40-200 ms, a brush
+        // never. Returns whether this frame really triggered.
+        scrollAccum *= exp(-raw / 0.25)
+        var triggered = false
         if scroll.isFinite, scroll != 0, press == nil {
+            scrollAccum += abs(scroll)
+            triggered = scrollAccum >= 1
+            if triggered { scrollAccum = 0 }
+        }
+        if triggered {
             // 滾一格也要看得出在轉，滾很快也不能轉到看不清
             let scrollRate: Float = abs(scroll) / max(raw, Float(1) / 120)
             let v: Float = min(max(scrollRate / (0.3 * max(scale, 1)), 6), 15)
@@ -435,6 +451,7 @@ final class Brain {
             spinVel += (max(6, groundSpin) - spinVel) * ease(dt, 0.10)
         } else if rollLeft < 0.18, playing != .roll { spinVel *= 1 - ease(dt, 0.12) }
         spin = wrapPi(spin + spinVel * dt)
+        return triggered
     }
 
     /// Dizzy dose -> seconds of recovery after the stimulus stops:
