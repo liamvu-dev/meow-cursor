@@ -1697,3 +1697,41 @@ body -- speed holds at or sheds smoothly to the 3.8 u/s roll cap,
 spin tracks v / 0.27 (nonslip), the tumble travels with the
 chase, heading does not flip mid-roll if the pointer reverses,
 and running resumes without a jerk beyond the known settled cut.
+
+## Volume while running / meow on the move (2027-01-02 11:20)
+
+Research: cats vocalise while locomoting without breaking stride;
+the meow here is an overlay on `Anim.move` (head pitch + mouth), so
+the realism bar is criterion 7 unchanged -- gait matched to ground
+speed, no speed dip, no body jerk -- plus the queue rule already
+established for wake: a stimulus waiting behind a higher-priority
+action must not decay unseen.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_volume_run.js`):
+steady 4 u/s chase + volume: speed holds exactly 4.00 through the
+0.80 s meow, body travels 3.20 u, gait 4.12 cyc/s, accel/jerk 0.
+Volume key repeat (every 0.12 s for 1.2 s): retrigger gate
+(`meowT > 0.4`) extends the meow to 1.76 s total, speed still
+exactly 4.00 -- holding the key does not stack or restart the body.
+Rush at 5.93 u/s + volume: meow rides the rush to the 6.20 cap,
+4.93 u travelled, gait 6.46 cyc/s at mean 6.16 u/s; the one jerk
+spike (1689 at t=3.57) is the known settled cut on arrival, not
+the volume press. Volume during drag is ignored (`press == nil`
+gate) -- mouth stays shut while gripping the yarn. Settled control
+meows in place, root exactly still.
+
+One defect: volume pressed after scroll input ended but while the
+roll was still playing queued behind the tumble with its timer
+running, so the meow played truncated (0.61 s of 0.80) with the
+mouth envelope starting partway. Fixed by holding `meowT` while
+`rollLeft > 0`, same as the wake-stretch queue (Swift + web):
+meow after roll is now the full 0.80 s, all other scenarios
+unchanged. Volume during an active scroll burst is still cleared
+by the continuing scroll input (newer stimulus supersedes), and
+volume behind purr still truncates slightly (0.71 s) -- purr is
+short and the blend covers it. Web suite `test_web_motion.js` PASS,
+`test_roll.js` ALL PASS.
+Criterion 25: volume while running does not halt or jerk the body
+-- speed and gait hold through the 0.80 s meow, key repeat extends
+without stacking, drag suppresses the meow, and a meow queued
+behind a roll plays in full once the tumble finishes.

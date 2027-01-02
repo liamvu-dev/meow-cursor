@@ -563,7 +563,11 @@ final class Brain {
     }
 
     private func updatePlay(_ dt: Float) {
-        if let t = meowT, !wakeStretchPending { meowT = t + dt > 0.8 ? nil : t + dt }
+        // A meow queued behind a roll holds its timer, like the
+        // wake-stretch queue: volume pressed mid-roll used to decay
+        // unseen and play truncated (0.61 s of 0.8, mouth envelope
+        // starting partway) once the tumble finished (2027-01-02).
+        if let t = meowT, !wakeStretchPending, rollLeft <= 0 { meowT = t + dt > 0.8 ? nil : t + dt }
         guard let m = playing else { return }
         playT += dt
         if playT < 0.6 { playPoint = pointer } // 剛按完面板按鈕手會晃，先不算
