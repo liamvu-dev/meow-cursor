@@ -2112,3 +2112,30 @@ Not yet verified on a real Mac.
 Criterion 42: volume while any button is held never meows, slips
 the grip, or queues a stale meow; volume spam free is one
 continuous meow, and a click cleanly cancels a started meow.
+
+## Busy/load while a button is held + long still hold (2027-01-02 20:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_busy_press.js`):
+busy during left-drag grip, pawR hold, middle hold and busy
+flicker while held never enter load while the button is down
+(loadWhileHeld exactly 0, drag travel/maxV bit-identical to the
+no-busy control). One real flip on release: with busy still on,
+a paw hold release sat into load 0.14 s after release, flipped
+back to move 0.05 s later to step back, then sat into load again
+~0.9 s after that -- the anchor goal is still recomputing as the
+press envelope decays (goalDist grows 0.03 -> 0.19u over ~0.5 s),
+so load entered on the stale goal. Fix (Swift + web): load entry
+also needs idle >= 0.55 s; settled cats (idle already large)
+still enter at the 0.25 s busy debounce, drag release entry is
+unchanged (7.16 s), middle-hold release sits at 0.54 s instead
+of 0.14 s. Long still holds (left/right/middle, 40 s) never sit
+or sleep behind the planted paw, and the rest chain after
+release is intact and identical across buttons (sit +3.88 s,
+groom, lie, sleep -- no sleep-drop skipping the chain).
+7 web suites 0 FAIL, false replica 0 wrong size 58/91.
+Not yet verified on a real Mac.
+Criterion 43: busy while any button is held never enters load,
+and releasing into a still-busy system sits into load once --
+no 0.05 s load blip while the anchor goal recomputes; a long
+still hold never rests behind the paw and release keeps the
+full sit->groom->lie->sleep chain.

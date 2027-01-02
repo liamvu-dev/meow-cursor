@@ -691,7 +691,14 @@ final class Brain {
         // and busy-cursor flicker flipped move/load 21-41 times
         // (measured 2027-01-02). The 0.25 s entry debounce eats
         // flicker/blips; loadDots still show from 0.15 s in move.
-        if busyT > 0.25, mode != .lie, mode != .sleep,
+        // idle >= 0.55: right after a paw release the anchor
+        // goal is still recomputing (goalDist grows 0.03 ->
+        // 0.19u over ~0.5 s as the press envelope decays), so
+        // load entered on the stale goal, flipped out 0.05 s
+        // later for the step-back, and re-entered ~0.9 s after
+        // that (measured 2027-01-02). Settled cats (idle
+        // already large) still enter at 0.25 s.
+        if busyT > 0.25, idle >= 0.55, mode != .lie, mode != .sleep,
            simd_length(vel) <= 0.1,
            goalDist <= (anchorPointer != nil ? 0.06 : 0.35) {
             stretching = false; return .load
