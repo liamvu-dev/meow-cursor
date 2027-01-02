@@ -1660,3 +1660,40 @@ halt or jerk the body -- speed holds or lunges within the press
 cap, the body keeps travelling during the press, and recovery is
 smooth; left-click with a moving pointer currently converts to
 drag via the 5 pt dragStart before the swat lands.
+
+## Scroll while running / roll on the move (2027-01-02 10:50)
+
+Research: rolling locomotion in animals is momentum-driven and,
+under nonslip contact, spin matches translation (omega = v / r);
+angular momentum is conserved absent external torque, so a tumble
+entered at speed carries the body through rather than stopping it
+(Gong group, Phys. Rev. Lett. 134:198401, 2025, Drosophila larva
+rolling). A scroll-roll entered mid-chase should therefore keep
+most of its speed (bounded by the deliberate 3.8 u/s roll cap),
+spin at v / 0.27, and hand back to running smoothly.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_scroll_run.js`):
+steady 4 u/s chase + scroll burst: speed never drops below the
+3.80 roll cap during the 0.64 s roll, body travels 2.46 u while
+tumbling, spin error vs max(6, v/0.27) mean 0.02 rad/s (nonslip),
+max |accel| 2.9, jerk at the 90 cap, back to 90% chase speed the
+frame the roll ends. Single notch: 0.35 s roll, min 3.81, 1.35 u.
+Rush at 5.93 u/s toward a far pointer + scroll: sheds to the 3.80
+cap over ~0.4 s (max |accel| 14.2, inside brake cap, no frame
+cut), tumbles 8.42 u over 2.10 s at spin ~14.1 rad/s (err 0.05),
+then arrive-brakes and sits at the pointer. Teleport-far control
+rolls toward the cursor at the same 3.80 cap (6.94 u). Pointer
+reversing mid-roll: cat brakes through the tumble (4.00 -> 0.48,
+|accel| <= 14), finishes the roll still facing the original
+heading (yaw does not flip mid-tumble), then step-turns and
+re-chases, recovering 90% speed 1.83 s after the scroll; the one
+jerk spike (954) is the known settled/stepTurn cut at v 0.04 on
+roll exit, not the roll itself. No parameter change: momentum,
+nonslip spin, cap shedding and recovery already match the rolling
+picture. Web suite `test_web_motion.js` PASS, `test_roll.js` ALL
+PASS.
+Criterion 24: scroll entered while running does not halt the
+body -- speed holds at or sheds smoothly to the 3.8 u/s roll cap,
+spin tracks v / 0.27 (nonslip), the tumble travels with the
+chase, heading does not flip mid-roll if the pointer reverses,
+and running resumes without a jerk beyond the known settled cut.
