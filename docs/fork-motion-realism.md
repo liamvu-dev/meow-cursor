@@ -1876,3 +1876,27 @@ authored stance z is pawZ). After: groom flee jump 0.163, identical
 to sit; natural groom->sit exit 0.036. Web suites 7/7 no FAIL.
 Criterion 31: leaving groom/sit never snaps a paw to the ground --
 a planted paw's height follows the mode blend down.
+
+## Repeated / reversing scroll + settle paw snap (2027-01-02 14:50)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_scroll_repeat.js`):
+notches every 0.5/0.35/0.25 s near, reverse notch mid-tumble,
+alternating +/- notches, continuous scroll 3 s near (fast and slow
+trackpad), far burst with abrupt stop. The roll itself is clean:
+reverse/alternating scroll never flips the forward tumble (user
+2027-01-01), continuous scroll near rolls in place (drift 0.19 u)
+and exits 0.34 s after the scroll stops, spaced notches re-enter
+roll without a pitch snap (max pitch jump 0.245, same as the
+one-notch control). One defect, not scroll-specific: ~0.73 s after
+the roll ended, the cat creeping into its anchor settled
+(speed < 0.12, dist < 0.035) while `moving` and the ground-anchor
+weight were still ~1, and `applyGroundPaws` cut pinning that same
+frame -- a planted hind paw snapped 0.235 u to authored in one
+frame. Fixed by dropping the `!settled` gate on ground pinning
+(Swift + web): the anchor weight decays with `moving` (tau 0.05
+once settled), so the paws gather under the body over ~0.2 s while
+root/yaw/vel stay exactly 0. After: max pose jump in the affected
+scenarios 0.191-0.197 (tail swing at roll entry), roll entries,
+exit timing and drift unchanged. Web suites 7/7 no FAIL.
+Criterion 32: settling never snaps a planted paw -- ground
+pinning fades out with `moving`, not with the settled flag.

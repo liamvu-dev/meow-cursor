@@ -1679,8 +1679,15 @@ final class Brain {
     }
 
     private func applyGroundPaws(_ p: inout Pose, _ unit: Double, _ dt: Float) {
+        // No !settled gate: settled engages at speed < 0.12 while
+        // `moving` (and the anchor weight) is still ~1 after a slow
+        // creep-in, so cutting ground pinning that frame snapped a
+        // planted hind paw 0.235u to authored (measured 2027-01-02,
+        // scroll-notch settle). Letting weight decay with `moving`
+        // (tau 0.05 once settled) gathers the paws under the body
+        // over ~0.2 s instead; root/yaw/vel stay exactly 0.
         let active = (mode == .move || mode == .meow) && press == nil
-            && playing == nil && !settled && moving > 0.05
+            && playing == nil && moving > 0.05
         let rootG = D2(root.x / unit, root.y / (unit * Double(Rig.sinB)))
         let cs = Double(cos(yaw)), sn = Double(sin(yaw))
         // Re-seed lift/last state from the authored paws whenever
