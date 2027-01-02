@@ -2216,3 +2216,30 @@ real Mac.
 Criterion 46: resizing mid-run/roll/dizzy/meow/drag/paw-hold never
 cancels the action, drops grip or breaks the unit speed caps; a
 resized still cat repositions once to the new offset, no flip-flop.
+
+## Frame hitch / low FPS during timed states (2027-01-02 22:20 session)
+
+Measured (web Brain, `measure_hitch_states.js`, 25 scenarios): single
+0.25/0.5/1.0 s frame stalls mid-roll, mid-meow, mid-dizzy,
+mid-wake-stretch, mid-drag and mid-flee, plus sustained 10/15 Hz.
+dt is clamped at 0.1 s in Swift and web, so a stall never
+fast-forwards the action clock: brain-time durations are identical
+to the 120 Hz control in every case (roll 0.35 s, meow 0.80 s,
+dizzy 6.77 s, wake first-move after lift+stretch), wall time simply
+extends by stall-0.1 s, speed caps hold (flee max 6.20 u/s), and the
+hitch frame itself advances at most 0.1 s of pose (roll hitch jump
+0.575 vs 0.244/frame at 120 Hz -- the clamp bound, not a snap).
+Repeated 0.5 s stalls every 1 s behave the same. One physical
+consequence: a 1.0 s stall mid-drag while the pointer keeps moving
+(87 pt during the stall) slips grip to 0.11, the same slip a 1 u
+yarn yank produces -- the cat then re-grips and settles; a 0.5 s
+stall keeps grip 1.00. Sustained 10/15 Hz pose jump per frame
+(0.92-2.21) is sampling, not snapping: the worst component is
+eyeOpen (a real blink closes in ~0.1 s) and roll pitch advancing
+0.1 s of tumble per rendered frame. No code change needed. 7 web
+suites 0 FAIL, false replica 0 wrong size 58/91. Not yet verified
+on a real Mac.
+Criterion 47: a frame stall never fast-forwards timed states or
+snaps pose/speed -- brain-time durations match control, wall time
+extends by stall-0.1 s; only a long stall with the pointer moving
+slips drag grip, like a yarn yank.
