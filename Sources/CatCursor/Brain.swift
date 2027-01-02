@@ -706,9 +706,20 @@ final class Brain {
         // travelling cat in .move even if the rest clock passed
         // sitAt during the chase.
         if mode == .lie || mode == .sleep {
-            return rest < sleepAt ? .lie : .sleep
+            if restEnabled { return rest < sleepAt ? .lie : .sleep }
+            // Rest switched off while down: rest is pinned to 0, so
+            // the hold above used to downgrade sleep -> lie and trap
+            // the cat lying forever (measured 2027-01-02). Turning
+            // rest off is a wake: stretch, then stay up.
+            stretching = true; wantStretch = false; return .stretch
         }
-        if simd_length(vel) > 0.5
+        // A stretch in progress finishes in place: the anchored
+        // goalDist hovers around the 0.06 threshold while the body
+        // extends, and letting .move pre-empt it flip-flopped
+        // stretch/move hundreds of times when rest was switched
+        // off while asleep (measured 2027-01-02). Real pointer
+        // motion still exits via idle < 0.15 above.
+        if !stretching, simd_length(vel) > 0.5
             || goalDist > (anchorPointer != nil ? 0.06 : 0.35) {
             return .move
         }

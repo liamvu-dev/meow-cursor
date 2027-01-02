@@ -1992,3 +1992,28 @@ minimum plus the 0.12 s lowering. 7 web suites 0 FAIL, false
 replica 0 wrong size 58/91. Not yet verified on a real Mac / CI.
 Criterion 36: leaving the both-paws rear-up lowers through the
 press envelope -- no clamp snap on exit, in any state.
+
+## Rest-setting toggle (2027-01-02 17:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_rest_toggle.js`):
+rest off from the start keeps the cat in move for a 60 s idle, and
+toggling off while sitting/grooming stands it up cleanly. But
+toggling off while lying or in deep sleep trapped it: rest is
+pinned to 0 while rest is disabled, so the lie/sleep hold in
+pickMode downgraded sleep -> lie and returned lie forever (20 s
+observed, never settled) -- the opposite of what "Rest when idle"
+off means. Fix (Swift + web): the lie/sleep hold only applies
+while rest is enabled; switching rest off while down wakes through
+the 1.4 s stretch, then move. A stretch in progress also finishes
+in place now -- the anchored goalDist hovers around the 0.06
+threshold while the body extends, and letting move pre-empt it
+flip-flopped stretch/move 451 times in 20 s; real pointer motion
+still exits via idle < 0.15. After: sleep/lie -> stretch 1.42 s ->
+move, settled 1.62 s, maxV 0.16; turning rest back on replays the
+full sit -> groom -> sit -> lie -> sleep chain; pointer moving far
+5 s after the toggle chases and settles normally. 7 web suites
+0 FAIL, false replica 0 wrong size 58/91. CI run 86 (`a6e9c55`)
+success. Not yet verified on a real Mac.
+Criterion 37: turning rest off while lying/asleep wakes through
+the stretch and stays up -- never a sleep -> lie trap, and the
+stretch never flip-flops with move.
