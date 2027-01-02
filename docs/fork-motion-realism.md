@@ -2243,3 +2243,26 @@ Criterion 47: a frame stall never fast-forwards timed states or
 snaps pose/speed -- brain-time durations match control, wall time
 extends by stall-0.1 s; only a long stall with the pointer moving
 slips drag grip, like a yarn yank.
+
+## Motion isotropy / mirror turns (2027-01-02 22:50 session)
+
+Measured (web Brain, `measure_isotropy.js`): chase a stationary
+pointer 6u/14u away in 8 ground directions, fleeing pointer 5 u/s in
+8 directions, 90-degree turns, 180-degree reversals on 4 axes, and
+mirror turns at settled-yaw +/-45/90/135/180 degrees. Speed cap
+6.20 u/s in every direction; mirror turns are exact (t8u 1.82/1.82 s
+at +/-90, 2.31/2.30 at +/-135, 2.53/2.53 at +/-180; path to 10u
+10.20/10.20 at +/-90). Apparent direction differences are not axis
+anisotropy: the settled cat always faces yaw -45 degrees (toward the
+viewer), so chase start time is a function of turn angle from -45
+(0-degree diff t10u 1.98 s, 90-degree 2.14 s, 180-degree 2.86 s),
+and the sitting goal offset toward the viewer shortens the goal
+distance when running away from the viewer (+y), so braking starts
+earlier (goalDist 11.5 vs 13.4 at t=0.75 s for +135 vs -135, speed
+profiles identical until braking). No code change needed. 7 web
+suites 0 FAIL, false replica 0 wrong size 58/91. Not yet verified on
+a real Mac.
+Criterion 48: motion is isotropic -- same speed cap and mirror-exact
+turn times in every ground direction; direction-dependent arrival
+comes only from the settled facing (-45 degrees) turn angle and the
+sitting goal offset, never from screen axes.
