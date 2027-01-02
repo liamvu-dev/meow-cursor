@@ -1561,3 +1561,36 @@ Criterion 20: on a sine slalom the body cuts amplitude more as
 frequency rises (never mirrors the weave), phase lag matches
 the trailing distance, head-yaw amplitude grows as body
 amplitude shrinks, and speed/yaw/lateral stay inside caps.
+
+## Stop-start pointer (2027-01-02 09:20)
+
+Research: a stalking cat moves in freeze-and-creep bursts keyed to
+the prey's own motion -- it freezes while the target is still and
+creeps while it moves (Amy Shojai, "How Cats Hunt",
+amyshojai.com/how-cats-hunt). With finite acceleration the cat's
+speed cannot sawtooth to zero and back inside a sub-second pause;
+short pauses should read as gliding/waiting, only long pauses as a
+full stop and restart.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_stopstart.js`):
+pointer bursts straight ahead then pauses, repeated. v 2.5,
+move 0.8 s / pause 0.6 s: cat speed per cycle min 0.52, max 2.15
+(never stops, never exceeds pointer speed), accel max 3.9, jerk
+max 86 under the 90 cap, zero mode changes, mean following
+distance 1.31u. v 1.5: min 0.27 / max 1.34. v 4: min 0.87 /
+max 3.45, accel max 6.1. Short cycles 0.4/0.4 smooth further
+(min 0.78 / max 1.68); jerk 342 there is the lateral-friction
+tau 0.04 shedding sideways velocity, not a drive jerk. Long
+pause 2 s: cat stops fully (min 0.00) and restarts to max 2.14
+without sprinting past the pointer; the one velocity snap is
+the deliberate settled cut at speed <0.12 u/s (anchored, dist
+<0.035u) so the cat stands truly still instead of creeping --
+position does not jump. v 6.2 bursts 0.5/0.5: min 1.59 /
+max 4.54, under the 6.2 cap. No parameter change: short pauses
+glide, long pauses stop-and-restart, no mode flapping, matching
+the freeze-and-creep picture. Web suite `test_web_motion.js`
+PASS (see session log).
+Criterion 21: on repeated stop-start pointer bursts the cat
+does not stop inside sub-second pauses nor sprint past pointer
+speed on restart, mode does not flap per cycle, and drive
+accel/jerk stay inside caps (the settled <0.12 u/s cut aside).
