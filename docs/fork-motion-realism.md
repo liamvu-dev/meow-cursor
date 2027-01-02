@@ -2354,3 +2354,39 @@ Criterion 51: a stochastic hand-like pointer never flaps the mode or
 false-triggers dizzy/purr over a minute at any speed level, cap/yaw/
 accel limits hold throughout, and gait cadence tracks ground speed
 through continuous accel/brake with |gait-ground| max under ~0.4 u/s.
+
+## Micro-jitter / slow creep (2027-01-03 00:50 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_jitter_creep.js`):
+resting-hand tremor (0.5-4 pt amplitude, 6/10 Hz Lissajous + slow
+drift, 60 s) while settled and in deep sleep, plus straight-line
+pointer creep at 0.03/0.06/0.12/0.25 u/s for 60 s. Tremor up to
+2 pt was already invisible: rest chain identical to the dead-still
+control (sit 7 s -> groom 3 s -> lie 9 s -> sleep), root travel
+exactly 0, deep sleep undisturbed. Creep tracking was exact at
+every speed: root travel matched pointer travel (1.76/3.56/7.15/
+14.8 u), max goalDist 0.06-0.09 u at <=0.12 u/s, settle <=0.15 s
+after stopping; creep away from deep sleep wakes through
+lift+stretch after ~1 s (net ~5 pt displacement) and follows.
+An 8 pt, 8 Hz oscillation in deep sleep reads as a gentle shake
+(swing 16 pt > the 14 pt purr threshold) and purrs -- by design,
+that is a deliberate shake, not tremor. One real defect: tremor
+>= 3 pt amplitude while sitting flipped sit/move 32-194 times a
+minute. Idle/rest were not reset (the stillRadius departure gate
+held); instead the anchored goalDist oscillated 0.03-0.08 u across
+the 0.06 reposition threshold in pickMode, restarting the pose
+blend every ~0.2 s. Fix (Swift + web): the anchored goalDist exit
+now needs a 0.25 s dwell (`goalAwayT`, accumulated in updateIdle;
+tremor excursions last ~0.05 s, real goal shifts -- size slider,
+creep -- persist), and the busy hold covers load under the same
+dwell. After the fix 4 pt tremor is identical to control (4 mode
+changes = the rest chain itself, root travel 0), creep numbers
+unchanged except 0.25 u/s settle 0.90 -> 1.03 s. 7 web suites
+0 FAIL, false replica 0 wrong size 58/91, scale/busy/rest-toggle
+measures re-run clean. CI run 91 (`427bb64`) success. Not yet
+verified on a real Mac.
+Criterion 52: resting-hand tremor up to at least 4 pt amplitude
+never flaps the mode, moves the root, resets the rest chain or
+wakes deep sleep, and a pointer creep as slow as 0.03 u/s is
+followed with root travel matching pointer travel and a clean
+settle when it stops.

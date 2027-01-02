@@ -145,6 +145,7 @@ final class Brain {
     private var clock: Double = 0
     private var stillPoint = D2(0, 0), idle: Double = 0, rest: Double = 0
     private var awayT: Double = 0, moveConfirmed = false
+    private var goalAwayT: Double = 0
     private var busyT: Double = 0
     private var nextBlink: Double = 2, blinkT: Double = 1, seed: UInt64 = 7
 
@@ -335,6 +336,12 @@ final class Brain {
         // (210 flips, measured 2027-01-02). Awake cats stay
         // alert (rest held at 0) while the system is busy.
         if !restEnabled || (busy && mode != .lie && mode != .sleep) { rest = 0 }
+        // Dwell for the anchored goalDist exit in pickMode: hand
+        // tremor +-3-4 pt swings goalDist 0.03-0.08 across the
+        // 0.06 threshold, flipping sit/move 32-194 times a minute
+        // (measured 2027-01-03). Excursions last ~0.05 s; a real
+        // goal shift (size slider, creep) persists.
+        if anchorPointer != nil, goalDist > 0.06 { goalAwayT += dt } else { goalAwayT = 0 }
     }
 
     private func updateButtons(_ f: InputFrame, _ dt: Float) {
@@ -706,9 +713,10 @@ final class Brain {
         // During the debounce a sitting/grooming cat holds its
         // pose instead of flipping through .move (rest is held
         // at 0 while busy, so the rest chain would say move).
-        if busyT > 0, mode == .sit || mode == .groom,
+        if busyT > 0, mode == .sit || mode == .groom || mode == .load,
            simd_length(vel) <= 0.1,
-           goalDist <= (anchorPointer != nil ? 0.06 : 0.35) {
+           goalDist <= (anchorPointer != nil ? 0.06 : 0.35)
+               || (anchorPointer != nil && goalAwayT < 0.25) {
             return mode
         }
         // A goal shift with no stimulus (size slider: goalDist
@@ -744,7 +752,8 @@ final class Brain {
         // off while asleep (measured 2027-01-02). Real pointer
         // motion still exits via idle < 0.15 above.
         if !stretching, simd_length(vel) > 0.5
-            || goalDist > (anchorPointer != nil ? 0.06 : 0.35) {
+            || (anchorPointer != nil ? goalDist > 0.06 && goalAwayT >= 0.25
+                                      : goalDist > 0.35) {
             return .move
         }
         // 睡醒後找空檔伸懶腰
