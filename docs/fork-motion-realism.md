@@ -1626,3 +1626,37 @@ Criterion 22: on a smooth pointer speed ramp the cat tracks with
 bounded trailing, saturates at its cap without exceeding it, gait
 speed matches ground speed through the walk/run blend with no
 mode flapping, and settles after the ramp-down without overshoot.
+
+## Click while running / swat on the move (2027-01-02 10:20)
+
+Research: felid forelimbs serve both locomotion and prey capture
+(Meachen-Samuels & Van Valkenburgh 2009, J. Morphol. 270:729-744),
+so a strike delivered on the move should not halt the body --
+momentum carries it through, speed dips in a bounded way, then
+recovers smoothly; the paw still lands on the click point.
+
+Measured (web Brain, 120 Hz, scale 87, `measure_click_run.js`):
+right-click during a steady 4 u/s chase: speed never drops below
+4.00 during the 0.30 s press, body travels 1.23 u while the paw
+is out, max |accel| 1.0 u/s^2, jerk 23 -- no halt, no dip.
+Flick 6 u then click mid-rush at 5.93 u/s: press approach lunges
+to 6.27-6.76 u/s (press cap 7.0, criterion 1), body covers 1.95 u
+during the 0.30 s press, click-frame accel 3.1 / jerk 90; the
+only jerk spike (1683) is the known settled-cut deadband at final
+arrival, not the click. Left-click during the same chase behaves
+differently: `dragStart` is 5 pt, which a pointer moving at
+4 u/s crosses in ~14 ms, so the press converts to drag after
+2 frames of pawL and the swat never lands (speed bumps to 4.44,
+brief yarn grab, release ends press with no make-up swat -- the
+upstream "no swat after drag" rule). Held left button during
+chase is a proper drag (grip chase to 6.18 u/s). No parameter
+change this session: whether a moving click should swat or grab
+is a design decision for the user (raising dragStart or gating
+drag behind the 0.18 s swat minimum both trade against drag
+responsiveness); logged in TASKS backlog. Web suite
+`test_web_motion.js` PASS.
+Criterion 23: a click delivered while the cat is running does not
+halt or jerk the body -- speed holds or lunges within the press
+cap, the body keeps travelling during the press, and recovery is
+smooth; left-click with a moving pointer currently converts to
+drag via the 5 pt dragStart before the swat lands.
