@@ -2072,3 +2072,22 @@ while `press == nil`, and the accumulator decays during a press.
 CI run 89 (`2f23d29`) success. Not yet verified on a real Mac.
 Criterion 40: scrolling while any button is held never tumbles,
 slips the grip, or queues a stale roll for after release.
+
+## Shake / circling while a button is held (2027-01-02 19:20 session)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_shake_press.js`):
+violent shake (90 pt, 3.5 Hz) or fast circling (r90 pt, 1.5 Hz)
+during left-drag grip, pawR hold and both-style holds produces
+exactly 0 s of purr/dizzy while held -- the shake detector resets
+every frame under a press and the orbit detector is gated on
+`press == nil`. Releasing mid-stimulus and continuing accumulates
+from scratch, bit-for-bit the free-control latency: dizzy 0.67 s
+after release vs 0.67 s from stimulus start free, purr 0.96 s vs
+0.96 s; circling after release takes 3.13 s vs 2.78 s free (orbit
+angle decayed during the hold, root offset differs), never an
+instant explosion from hidden accumulation. Pose jump <= 0.19,
+everything settles. No code change needed. 7 web suites 0 FAIL.
+Not yet verified on a real Mac.
+Criterion 41: shake/circling while any button is held never
+triggers purr/dizzy, and stimulus after release accumulates from
+zero at the free-control latency.
