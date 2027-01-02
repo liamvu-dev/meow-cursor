@@ -2390,3 +2390,29 @@ never flaps the mode, moves the root, resets the rest chain or
 wakes deep sleep, and a pointer creep as slow as 0.03 u/s is
 followed with root travel matching pointer travel and a clean
 settle when it stops.
+
+Reading sweep / typing park (2027-01-03 01:20, web Brain 120 Hz,
+scale 87, `measure_reading_sweep.js`): pointer scans right along a
+10 u line at 0.5/1.0/1.5 u/s, flicks back to the next line start in
+0.35 s (repeated 180-degree reversals), 8 lines, pauses 0-8 s; plus
+a 40 s typing park then a 9 u jump. The repeated returns never read
+as shake: 1 mode change total at pauses <=3 s (no false dizzy/purr,
+no sit/move flap), yaw rate capped 4.60 rad/s, speed capped
+6.20 u/s. Each return is a genuine far goal, so the cat sprints
+after it by design (~1.2 s above 4 u/s per return at scan 1 u/s)
+with zero overshoot past the line start and gait slip integral
+~3.5 u over ~140 u travelled (~2.5%, max |gait-ground| 0.36 u/s,
+consistent with criterion 51). With 8 s reading pauses the cat sits
+during each pause and resumes cleanly (32 mode changes = sit+move
+per pause, no flap). Skimming at 3 u/s with no pauses peaks at
+5.68 u/s, still 1 mode change. The typing park runs the full rest
+chain to deep sleep with zero root travel; the far jump wakes
+through lift+stretch (sleep 0.3 s -> stretch 0.9 s -> move), peaks
+6.19 u/s and settles goalDist 0.023. No code change needed.
+7 web suites 0 FAIL, false replica 0 wrong size 58/91. Not yet
+verified on a real Mac.
+Criterion 53: a reading-style pointer (slow line scans, repeated
+180-degree return flicks, reading pauses, long typing park) never
+false-triggers dizzy/purr or flaps modes; returns are chased under
+the speed cap without overshoot, long pauses sit and resume
+cleanly, and a far target after a park wakes through lift+stretch.
