@@ -318,7 +318,11 @@ final class Brain {
             if mode == m { restart(0.05) }
             press = m; pressT = 0; pressed = 1; clickAge = 0; wake()
         }
-        pressT += dt
+        // A click queued behind wake lift+stretch holds its timer
+        // like rollLeft/meowT/shakeT: a quick click while asleep
+        // used to burn past the 0.18 s minimum during the stretch
+        // and the queued paw never played (measured 2027-01-02).
+        if !wakeStretchPending { pressT += dt }
         if down.0 && !wasDown.0 { hit(.pawL); downPoint = pointer; dragging = false }
         if down.1 && !wasDown.1 { hit(.pawR) }
         if down.2 && !wasDown.2 { hit(.both) }

@@ -1735,3 +1735,30 @@ Criterion 25: volume while running does not halt or jerk the body
 -- speed and gait hold through the 0.80 s meow, key repeat extends
 without stacking, drag suppresses the meow, and a meow queued
 behind a roll plays in full once the tumble finishes.
+
+## Stimulus while asleep / during wake-stretch (2027-01-02 11:50)
+
+Measured (web Brain, 120 Hz, scale 87, `measure_sleep_stimulus.js`,
+cat asleep after 25 s idle, stimulus at t=30): every stimulus queues
+behind lift (0.29 s) + stretch (to 1.14 s) and then plays in full --
+scroll near rolls 0.34 s (identical to an awake single notch),
+scroll far 1.57 s toward the pointer, volume meows the full
+0.79-0.80 s, shake 1 s then still gives dizzy 3.59 s after the
+stretch (awake 3.97 s; dose partly unseen while eyes are shut),
+held click paws after standing. Scroll/volume injected mid-stretch
+queue the same way. No locomotion before 1.15 s in any scenario.
+
+One defect: a quick click (released at 0.15 s) while asleep never
+played its paw at all, near or far -- `pressT` kept advancing
+behind lift+stretch, burned past the 0.18 s minimum-swat gate, and
+the press decayed away before `pickMode` could return it, despite
+the design comment that the press stays queued and plays once
+standing. `rollLeft`/`meowT`/`shakeT` already held their timers in
+this queue; `pressT` was the odd one out. Fixed by holding
+`pressT` while `wakeStretchPending` (Swift + web): quick click
+asleep now paws 0.29 s right after the stretch, near and far,
+all other scenarios unchanged. Web suite `test_web_motion.js`
+ALL PASS, `test_roll.js`/`test_click_drag.js` PASS.
+Criterion 26: stimulus while asleep queues behind lift+stretch
+and plays in full once standing -- including a quick click's paw;
+no queued timer (roll/meow/shake/press) decays unseen.
