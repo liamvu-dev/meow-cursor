@@ -2266,3 +2266,37 @@ Criterion 48: motion is isotropic -- same speed cap and mirror-exact
 turn times in every ground direction; direction-dependent arrival
 comes only from the settled facing (-45 degrees) turn angle and the
 sitting goal offset, never from screen axes.
+
+## Suspend/resume mid-action (2027-01-02 23:20 session)
+
+Measured (web Brain, `measure_suspend.js`, 15 scenarios): Desktop
+suspend (lock screen, fullscreen video, screensaver) stops calling
+`Brain.update`; `resume()` resets `lastTime` and steps once with dt
+clamped to 0.001 before showing the cat, and Brain clock accumulates
+dt only, so state freezes across the gap. Simulated exactly that
+path: no update calls during the gap, first resume frame dt=0.001,
+buttons released, pointer same or moved. No snap on resume (pose
+jump vs pre-suspend frame <= 0.014 in every scenario except
+drag-released-in-gap 0.117, the normal paw-lowering blend), speed
+caps hold (run resumes at retained 5.66 u/s and settles in 1.27 s
+with the pointer stopped 6 u ahead, 2.37 s with the pointer back at
+the start; sleep + pointer moved 8 u wakes through lift+stretch,
+first move after 0.30 s sleep + 0.85 s stretch, max 6.15 u/s).
+No phantom input: click pressed 0.05 s then released in the gap
+finishes its paw swat (0.26 s) without a make-up click, drag grip
+released in the gap chases and settles in 1.52 s, paw hold lowers
+in 0.13 s, drag still held on resume keeps grip. Idle timeline
+freezes rather than fast-forwarding: sit resumes sitting and runs
+groom/lie/sleep on the normal schedule from resume; sleep with the
+pointer unmoved stays asleep. Bounded pause-semantics trade-off,
+accepted: transient states resume where they froze (roll 0.21 s,
+meow 0.60 s, dizzy 3.93 s remaining) even after a long lock, and
+run velocity is retained; fixing that would need a Desktop-to-Brain
+gap-duration API for a rare lock-mid-dizzy case. No code change.
+7 web suites 0 FAIL, false replica 0 wrong size 58/91. Not yet
+verified on a real Mac.
+Criterion 49: suspend/resume never snaps pose, speed or idle
+timeline and never invents input released during the gap; the cat
+resumes as a pause (transient states and velocity retained,
+bounded by their own durations), sleep/wake still goes through
+lift+stretch when the pointer moved while away.
